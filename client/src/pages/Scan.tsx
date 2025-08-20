@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
 import { extractNutritionFromImage, analyzeNutrition, calculateOverallScore } from '@/lib/nutrition-analyzer';
 import { generateNutritionSummary } from '@/lib/openai';
-import { saveNutritionScan } from '@/lib/firebase';
+import { saveNutritionScan, saveLatestScan } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import BottomNavigation from '@/components/BottomNavigation';
 
@@ -89,8 +89,8 @@ function Scan() {
         extractedText: "OCR extracted text would go here"
       });
 
-      // Store the latest scan in localStorage for immediate access
-      localStorage.setItem('latestScan', JSON.stringify({
+      // Store the latest scan for immediate access
+      await saveLatestScan(user.uid, {
         id: 'temp-' + Date.now(),
         userId: user.uid,
         productName,
@@ -99,7 +99,7 @@ function Scan() {
         aiSummary,
         overallScore,
         createdAt: new Date().toISOString()
-      }));
+      });
 
       toast({
         title: "Analysis Complete",
@@ -157,8 +157,8 @@ function Scan() {
         extractedText: `Manual entry for ${data.productName}`
       });
 
-      // Store the latest scan in localStorage for immediate access
-      localStorage.setItem('latestScan', JSON.stringify({
+      // Store the latest scan for immediate access
+      await saveLatestScan(user.uid, {
         id: 'temp-' + Date.now(),
         userId: user.uid,
         productName: data.productName,
@@ -167,7 +167,7 @@ function Scan() {
         aiSummary,
         overallScore,
         createdAt: new Date().toISOString()
-      }));
+      });
 
       toast({
         title: "Analysis Complete",

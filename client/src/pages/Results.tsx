@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '@/components/ui/modal';
 import { Lightbox } from '@/components/ui/lightbox';
 import { useAuth } from '@/contexts/AuthContext';
-import { getUserScans } from '@/lib/firebase';
+import { getLatestScanDirect } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { NutritionScan } from '@shared/schema';
 import { format } from 'date-fns';
@@ -27,19 +27,9 @@ const Results: React.FC = () => {
       if (!user) return;
       
       try {
-        // First try to get from localStorage (immediate access)
-        const localScan = localStorage.getItem('latestScan');
-        if (localScan) {
-          const parsedScan = JSON.parse(localScan);
-          setLatestScan(parsedScan);
-          setLoading(false);
-          return;
-        }
-
-        // Fallback to Firestore
-        const scans = await getUserScans(user.uid);
-        if (scans.length > 0) {
-          setLatestScan(scans[0]);
+        const latestScan = await getLatestScanDirect(user.uid);
+        if (latestScan) {
+          setLatestScan(latestScan);
         }
       } catch (error) {
         console.error('Error loading latest scan:', error);
@@ -91,14 +81,9 @@ const Results: React.FC = () => {
   const handleSaveToHistory = () => {
     if (!latestScan) return;
     
-    // Add to localStorage history
-    const existingHistory = JSON.parse(localStorage.getItem('nutritionHistory') || '[]');
-    const updatedHistory = [latestScan, ...existingHistory.filter((scan: any) => scan.id !== latestScan.id)];
-    localStorage.setItem('nutritionHistory', JSON.stringify(updatedHistory));
-    
     toast({
       title: "Saved to history",
-      description: "This scan has been added to your nutrition history.",
+      description: "This scan has been saved to your nutrition history.",
     });
     
     setLocation('/history');

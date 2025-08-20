@@ -49,40 +49,7 @@ const Home: React.FC = () => {
     if (!user) return;
     
     try {
-      // Load from localStorage first
-      const savedScans = localStorage.getItem('nutritionHistory');
-      let allScans: NutritionScan[] = [];
-      
-      if (savedScans) {
-        allScans = JSON.parse(savedScans) || [];
-      }
-      
-      // Also try to load from Firebase and merge
-      try {
-        const firebaseScans = await getUserScans(user.uid);
-        if (firebaseScans && firebaseScans.length > 0) {
-          // Merge and deduplicate
-          const mergedScans = [...firebaseScans];
-          allScans.forEach(localScan => {
-            if (!mergedScans.find(s => s.id === localScan.id)) {
-              mergedScans.push(localScan);
-            }
-          });
-          allScans = mergedScans;
-        }
-      } catch (firebaseError) {
-        console.log('Firebase load failed, using localStorage data');
-      }
-      
-      // Also check for latest scan
-      const latestScan = localStorage.getItem('latestScan');
-      if (latestScan) {
-        const parsedScan = JSON.parse(latestScan);
-        if (!allScans.find(s => s.id === parsedScan.id)) {
-          allScans.unshift(parsedScan);
-        }
-      }
-      
+      const allScans = await getUserScans(user.uid);
       setRecentScans(allScans.slice(0, 3));
       calculateStats(allScans);
     } catch (error) {
@@ -99,18 +66,24 @@ const Home: React.FC = () => {
     
     let periodScans = allScans;
     if (selectedPeriod === 'week') {
-      periodScans = allScans.filter(scan => 
-        scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
-      );
+      periodScans = allScans.filter(scan => {
+        if (!scan.createdAt) return false;
+        const date = (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt);
+        return isAfter(date, weekAgo);
+      });
     } else if (selectedPeriod === 'month') {
-      periodScans = allScans.filter(scan => 
-        scan.createdAt && isAfter(new Date(scan.createdAt), monthAgo)
-      );
+      periodScans = allScans.filter(scan => {
+        if (!scan.createdAt) return false;
+        const date = (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt);
+        return isAfter(date, monthAgo);
+      });
     }
 
-    const weeklyScans = allScans.filter(scan => 
-      scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
-    );
+    const weeklyScans = allScans.filter(scan => {
+      if (!scan.createdAt) return false;
+      const date = (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt);
+      return isAfter(date, weekAgo);
+    });
 
     // Calculate averages
     const totalSodium = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0);
@@ -137,7 +110,7 @@ const Home: React.FC = () => {
     while (streak < 365) {
       const dayScans = allScans.filter(scan => {
         if (!scan.createdAt) return false;
-        const scanDate = new Date(scan.createdAt);
+        const scanDate = (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt);
         return scanDate.toDateString() === checkDate.toDateString();
       });
       
@@ -151,11 +124,11 @@ const Home: React.FC = () => {
 
     // Calculate weekly trends
     const previousWeekStart = subDays(weekAgo, 7);
-    const previousWeekScans = allScans.filter(scan => 
-      scan.createdAt && 
-      isAfter(new Date(scan.createdAt), previousWeekStart) && 
-      !isAfter(new Date(scan.createdAt), weekAgo)
-    );
+    const previousWeekScans = allScans.filter(scan => {
+      if (!scan.createdAt) return false;
+      const date = (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt);
+      return isAfter(date, previousWeekStart) && !isAfter(date, weekAgo);
+    });
 
     const prevAvgSodium = previousWeekScans.length > 0 
       ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / previousWeekScans.length 
@@ -167,9 +140,11 @@ const Home: React.FC = () => {
       ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / previousWeekScans.length 
       : 0;
 
-    const currentWeekScans = allScans.filter(scan => 
-      scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
-    );
+    const currentWeekScans = allScans.filter(scan => {
+      if (!scan.createdAt) return false;
+      const date = (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt);
+      return isAfter(date, weekAgo);
+    });
     const currentAvgSodium = currentWeekScans.length > 0 
       ? currentWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / currentWeekScans.length 
       : 0;

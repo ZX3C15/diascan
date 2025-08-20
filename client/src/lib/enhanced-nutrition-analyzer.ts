@@ -1,18 +1,6 @@
 import type { NutritionData, AnalysisResult } from '@shared/schema';
-
-// Enhanced health analysis with user profile awareness
-export interface UserHealthProfile {
-  healthConditions: string[];
-  dailyGoals: {
-    maxSodium: number;
-    maxSugar: number;
-    maxCalories: number;
-    maxCarbs: number;
-  };
-  age: number;
-  activityLevel: string;
-  dietaryRestrictions: string[];
-}
+import { getUserProfile, getUserScans } from './firebase';
+import type { UserHealthProfile } from './firebase';
 
 export interface EnhancedAnalysisResult extends AnalysisResult {
   personalizedScore: number;
@@ -53,19 +41,18 @@ export interface ProductAlternative {
 }
 
 class EnhancedNutritionAnalyzer {
-  private getUserProfile(): UserHealthProfile | null {
-    const saved = localStorage.getItem('userProfile');
-    return saved ? JSON.parse(saved) : null;
-  }
-
-  private getScanHistory(): any[] {
-    const saved = localStorage.getItem('nutritionHistory');
-    return saved ? JSON.parse(saved) : [];
-  }
-
-  analyzeNutritionWithProfile(nutritionData: NutritionData): EnhancedAnalysisResult {
-    const userProfile = this.getUserProfile();
-    const scanHistory = this.getScanHistory();
+  async analyzeNutritionWithProfile(nutritionData: NutritionData, userId?: string): Promise<EnhancedAnalysisResult> {
+    let userProfile: UserHealthProfile | null = null;
+    let scanHistory: any[] = [];
+    
+    if (userId) {
+      try {
+        userProfile = await getUserProfile(userId);
+        scanHistory = await getUserScans(userId);
+      } catch (error) {
+        console.error('Error loading user data:', error);
+      }
+    }
     
     // Base analysis
     const baseAnalysis = this.performBaseAnalysis(nutritionData);
@@ -302,7 +289,7 @@ class EnhancedNutritionAnalyzer {
     // Pattern-based recommendations from scan history
     const recentHighSodiumScans = scanHistory.filter(scan => 
       scan.nutritionData?.sodium > 400 && 
-      new Date(scan.createdAt) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+      new Date(scan.createdAt?.toDate?.() || scan.createdAt) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
     ).length;
 
     if (recentHighSodiumScans >= 3) {
@@ -454,7 +441,7 @@ class EnhancedNutritionAnalyzer {
 
     // Pattern analysis
     const recentScans = scanHistory.filter(scan => 
-      new Date(scan.createdAt) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+      new Date(scan.createdAt?.toDate?.() || scan.createdAt) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     );
 
     if (recentScans.length >= 5) {

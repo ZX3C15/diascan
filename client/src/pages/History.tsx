@@ -25,43 +25,8 @@ const History: React.FC = () => {
       if (!user) return;
       
       try {
-        // Load localStorage data first for immediate display
-        let localScans: NutritionScan[] = [];
-        const localData = localStorage.getItem('nutritionHistory');
-        if (localData) {
-          try {
-            const parsedScans = JSON.parse(localData);
-            if (Array.isArray(parsedScans)) {
-              localScans = parsedScans;
-              setScans(localScans);
-              setLoading(false);
-            }
-          } catch (parseError) {
-            console.error('Error parsing localStorage data:', parseError);
-          }
-        }
-
-        // Try to load from Firestore and merge with local data
-        try {
-          const firebaseScans = await getUserScans(user.uid);
-          
-          // Only update if Firebase has actual data, otherwise keep localStorage data
-          if (firebaseScans && firebaseScans.length > 0) {
-            setScans(firebaseScans);
-            // Update localStorage with Firebase data
-            localStorage.setItem('nutritionHistory', JSON.stringify(firebaseScans));
-          } else if (localScans.length === 0) {
-            // If no data in either source, ensure scans is empty array
-            setScans([]);
-          }
-          // If Firebase is empty but localStorage has data, keep localStorage data
-        } catch (firebaseError) {
-          console.error('Firebase error:', firebaseError);
-          // Keep localStorage data if Firebase fails
-          if (localScans.length === 0) {
-            setScans([]);
-          }
-        }
+        const firebaseScans = await getUserScans(user.uid);
+        setScans(firebaseScans);
       } catch (error) {
         console.error('Error loading scans:', error);
         toast({
@@ -69,6 +34,7 @@ const History: React.FC = () => {
           title: "Error loading history",
           description: "Failed to load scan history. Please try again.",
         });
+        setScans([]);
       } finally {
         setLoading(false);
       }
@@ -79,17 +45,12 @@ const History: React.FC = () => {
 
   const handleDeleteScan = async (scanId: string) => {
     try {
-      // Update local state and localStorage first for immediate feedback
+      // Update local state first for immediate feedback
       const updatedScans = scans.filter(scan => scan.id !== scanId);
       setScans(updatedScans);
-      localStorage.setItem('nutritionHistory', JSON.stringify(updatedScans));
       
-      // Try to delete from Firebase as well
-      try {
-        await deleteScan(scanId);
-      } catch (firebaseError) {
-        console.log('Firebase delete failed, but local deletion successful');
-      }
+      // Delete from Firebase
+      await deleteScan(scanId);
       
       toast({
         title: "Scan deleted successfully",
@@ -97,6 +58,11 @@ const History: React.FC = () => {
       });
       setDeleteModalScan(null);
     } catch (error) {
+      console.error('Error deleting scan:', error);
+      // Reload scans if delete fails
+      const firebaseScans = await getUserScans(user!.uid);
+      setScans(firebaseScans);
+      
       toast({
         variant: "destructive",
         title: "Error deleting scan",
