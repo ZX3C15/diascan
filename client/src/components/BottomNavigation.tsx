@@ -8,7 +8,6 @@ const BottomNavigation: React.FC = () => {
   const navItems = [
     { path: '/home', icon: Home, label: 'Home' },
     { path: '/scan', icon: Camera, label: 'Scan' },
-    { path: '/dashboard', icon: BarChart3, label: 'Analytics' },
     { path: '/history', icon: Clock, label: 'History' },
     { path: '/profile', icon: User, label: 'Profile' }
   ];

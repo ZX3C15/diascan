@@ -1,48 +1,200 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'wouter';
-import { LogOut, Camera, Brain, TrendingUp, Shield, Activity, Heart, Zap, History, Scan } from 'lucide-react';
+import { LogOut, TrendingUp, TrendingDown, Activity, Calendar, Target, AlertCircle, Award, Zap, Brain, Scan, BarChart3, Users, Heart, Shield, Camera } from 'lucide-react';
 import BottomNavigation from '@/components/BottomNavigation';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { logoutUser, getUserScans, deleteScan } from '@/lib/firebase';
+import { logoutUser, getUserScans } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { NutritionScan } from '@shared/schema';
-import { format } from 'date-fns';
+import { format, subDays, isAfter } from 'date-fns';
+
+interface DashboardStats {
+  totalScans: number;
+  weeklyScans: number;
+  averageSodium: number;
+  averageSugar: number;
+  healthyChoices: number;
+  improvementAreas: string[];
+  streak: number;
+  weeklyTrend: {
+    sodium: number;
+    sugar: number;
+    carbs: number;
+  };
+}
 
 const Home: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [recentScans, setRecentScans] = useState<NutritionScan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<DashboardStats>({
+    totalScans: 0,
+    weeklyScans: 0,
+    averageSodium: 0,
+    averageSugar: 0,
+    healthyChoices: 0,
+    improvementAreas: [],
+    streak: 0,
+    weeklyTrend: { sodium: 0, sugar: 0, carbs: 0 }
+  });
+  const [selectedPeriod, setSelectedPeriod] = useState<'week' | 'month' | 'year'>('week');
 
   useEffect(() => {
-    const loadRecentScans = async () => {
-      if (!user) return;
-      
-      try {
-        // Try to get from Firestore
-        const scans = await getUserScans(user.uid);
-        
-        // Also check localStorage for any recent scans
-        const localScan = localStorage.getItem('latestScan');
-        if (localScan) {
-          const parsedScan = JSON.parse(localScan);
-          // Add local scan if it's not already in the list
-          const existingIds = scans.map(s => s.id);
-          if (!existingIds.includes(parsedScan.id)) {
-            scans.unshift(parsedScan);
-          }
-        }
-        
-        setRecentScans(scans.slice(0, 3)); // Show only last 3 scans
-      } catch (error) {
-        console.error('Error loading scans:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    loadDashboardData();
+  }, [user, selectedPeriod]);
 
-    loadRecentScans();
-  }, [user]);
+  const loadDashboardData = async () => {
+    if (!user) return;
+    
+    try {
+      // Load from localStorage first
+      const savedScans = localStorage.getItem('nutritionHistory');
+      let allScans: NutritionScan[] = [];
+      
+      if (savedScans) {
+        allScans = JSON.parse(savedScans) || [];
+      }
+      
+      // Also try to load from Firebase and merge
+      try {
+        const firebaseScans = await getUserScans(user.uid);
+        if (firebaseScans && firebaseScans.length > 0) {
+          // Merge and deduplicate
+          const mergedScans = [...firebaseScans];
+          allScans.forEach(localScan => {
+            if (!mergedScans.find(s => s.id === localScan.id)) {
+              mergedScans.push(localScan);
+            }
+          });
+          allScans = mergedScans;
+        }
+      } catch (firebaseError) {
+        console.log('Firebase load failed, using localStorage data');
+      }
+      
+      // Also check for latest scan
+      const latestScan = localStorage.getItem('latestScan');
+      if (latestScan) {
+        const parsedScan = JSON.parse(latestScan);
+        if (!allScans.find(s => s.id === parsedScan.id)) {
+          allScans.unshift(parsedScan);
+        }
+      }
+      
+      setRecentScans(allScans.slice(0, 3));
+      calculateStats(allScans);
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const calculateStats = (allScans: NutritionScan[]) => {
+    const now = new Date();
+    const weekAgo = subDays(now, 7);
+    const monthAgo = subDays(now, 30);
+    
+    let periodScans = allScans;
+    if (selectedPeriod === 'week') {
+      periodScans = allScans.filter(scan => 
+        scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
+      );
+    } else if (selectedPeriod === 'month') {
+      periodScans = allScans.filter(scan => 
+        scan.createdAt && isAfter(new Date(scan.createdAt), monthAgo)
+      );
+    }
+
+    const weeklyScans = allScans.filter(scan => 
+      scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
+    );
+
+    // Calculate averages
+    const totalSodium = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0);
+    const totalSugar = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0);
+    const totalCarbs = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0);
+    
+    const avgSodium = periodScans.length > 0 ? Math.round(totalSodium / periodScans.length) : 0;
+    const avgSugar = periodScans.length > 0 ? Math.round(totalSugar / periodScans.length) : 0;
+    const avgCarbs = periodScans.length > 0 ? Math.round(totalCarbs / periodScans.length) : 0;
+
+    // Calculate healthy choices
+    const healthyChoices = periodScans.filter(scan => scan.overallScore === 'green').length;
+
+    // Calculate improvement areas
+    const improvementAreas: string[] = [];
+    if (avgSodium > 600) improvementAreas.push('Reduce sodium intake');
+    if (avgSugar > 15) improvementAreas.push('Monitor sugar consumption');
+    if (avgCarbs > 60) improvementAreas.push('Balance carbohydrate intake');
+    if (periodScans.length > 0 && healthyChoices / periodScans.length < 0.3) improvementAreas.push('Increase healthy food choices');
+
+    // Calculate streak
+    let streak = 0;
+    let checkDate = new Date(now);
+    while (streak < 365) {
+      const dayScans = allScans.filter(scan => {
+        if (!scan.createdAt) return false;
+        const scanDate = new Date(scan.createdAt);
+        return scanDate.toDateString() === checkDate.toDateString();
+      });
+      
+      if (dayScans.length > 0) {
+        streak++;
+        checkDate = subDays(checkDate, 1);
+      } else {
+        break;
+      }
+    }
+
+    // Calculate weekly trends
+    const previousWeekStart = subDays(weekAgo, 7);
+    const previousWeekScans = allScans.filter(scan => 
+      scan.createdAt && 
+      isAfter(new Date(scan.createdAt), previousWeekStart) && 
+      !isAfter(new Date(scan.createdAt), weekAgo)
+    );
+
+    const prevAvgSodium = previousWeekScans.length > 0 
+      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / previousWeekScans.length 
+      : 0;
+    const prevAvgSugar = previousWeekScans.length > 0 
+      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0) / previousWeekScans.length 
+      : 0;
+    const prevAvgCarbs = previousWeekScans.length > 0 
+      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / previousWeekScans.length 
+      : 0;
+
+    const currentWeekScans = allScans.filter(scan => 
+      scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
+    );
+    const currentAvgSodium = currentWeekScans.length > 0 
+      ? currentWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / currentWeekScans.length 
+      : 0;
+    const currentAvgSugar = currentWeekScans.length > 0 
+      ? currentWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0) / currentWeekScans.length 
+      : 0;
+    const currentAvgCarbs = currentWeekScans.length > 0 
+      ? currentWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / currentWeekScans.length 
+      : 0;
+
+    setStats({
+      totalScans: allScans.length,
+      weeklyScans: weeklyScans.length,
+      averageSodium: avgSodium,
+      averageSugar: avgSugar,
+      healthyChoices,
+      improvementAreas,
+      streak,
+      weeklyTrend: {
+        sodium: prevAvgSodium > 0 ? Math.round(((currentAvgSodium - prevAvgSodium) / prevAvgSodium) * 100) : 0,
+        sugar: prevAvgSugar > 0 ? Math.round(((currentAvgSugar - prevAvgSugar) / prevAvgSugar) * 100) : 0,
+        carbs: prevAvgCarbs > 0 ? Math.round(((currentAvgCarbs - prevAvgCarbs) / prevAvgCarbs) * 100) : 0
+      }
+    });
+  };
 
   const handleLogout = async () => {
     try {
@@ -60,37 +212,35 @@ const Home: React.FC = () => {
     }
   };
 
-  const handleDeleteScan = async (scanId: string) => {
-    try {
-      await deleteScan(scanId);
-      setRecentScans(prev => prev.filter(scan => scan.id !== scanId));
-      toast({
-        title: "Analysis Removed",
-        description: "The nutrition analysis has been deleted from your records.",
-      });
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Deletion Failed",
-        description: "Unable to remove analysis. Please try again.",
-      });
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'green': return '✅';
+      case 'orange': return '⚠️';
+      case 'red': return '❌';
+      default: return '⚠️';
     }
   };
 
-  const getStatusStyle = (overallScore: number | string) => {
-    const score = typeof overallScore === 'string' ? parseInt(overallScore) : overallScore;
-    if (score >= 85) return 'status-excellent';
-    if (score >= 70) return 'status-good';
-    if (score >= 50) return 'status-warning';
-    return 'status-danger';
+  const getStatusGradient = (status: string) => {
+    switch (status) {
+      case 'green': return 'from-emerald-400/20 to-green-600/20';
+      case 'orange': return 'from-amber-400/20 to-orange-600/20';
+      case 'red': return 'from-red-400/20 to-rose-600/20';
+      default: return 'from-amber-400/20 to-orange-600/20';
+    }
   };
 
-  const getStatusIcon = (overallScore: number | string) => {
-    const score = typeof overallScore === 'string' ? parseInt(overallScore) : overallScore;
-    if (score >= 85) return <Shield className="w-4 h-4" />;
-    if (score >= 70) return <Activity className="w-4 h-4" />;
-    if (score >= 50) return <Zap className="w-4 h-4" />;
-    return <Heart className="w-4 h-4" />;
+  const getTrendIcon = (trend: number) => {
+    if (trend > 0) return <TrendingUp className="w-4 h-4 text-red-500" />;
+    if (trend < 0) return <TrendingDown className="w-4 h-4 text-green-500" />;
+    return <Activity className="w-4 h-4 text-muted-foreground" />;
+  };
+
+  const getTrendColor = (trend: number) => {
+    if (trend > 0) return 'text-red-500';
+    if (trend < 0) return 'text-green-500';
+    return 'text-muted-foreground';
   };
 
   return (
@@ -101,14 +251,38 @@ const Home: React.FC = () => {
           <div className="flex justify-between items-center h-20">
             <div className="flex items-center gap-4">
               <div className="p-3 rounded-2xl gradient-primary">
-                <Brain className="w-8 h-8 text-white" />
+                <BarChart3 className="w-8 h-8 text-white" />
               </div>
               <div>
-                <h1 className="text-headline text-gradient">HyperDiaScan</h1>
-                <p className="text-caption">Professional Health Analytics</p>
+                <h1 className="text-headline text-gradient">Health Dashboard</h1>
+                <p className="text-caption">Advanced Analytics & Insights</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
+              {/* Period Selector */}
+              <div className="hidden sm:flex items-center gap-2">
+                <Button
+                  variant={selectedPeriod === 'week' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedPeriod('week')}
+                >
+                  Week
+                </Button>
+                <Button
+                  variant={selectedPeriod === 'month' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedPeriod('month')}
+                >
+                  Month
+                </Button>
+                <Button
+                  variant={selectedPeriod === 'year' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedPeriod('year')}
+                >
+                  Year
+                </Button>
+              </div>
               <div className="hidden sm:flex flex-col items-end">
                 <p className="text-body font-medium">
                   {user?.displayName || user?.email?.split('@')[0] || 'Professional User'}
@@ -126,126 +300,293 @@ const Home: React.FC = () => {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="container-pro section-pro">
-        <div className="text-center mb-16 animate-fade-up">
-          <h2 className="text-display mb-6">
-            Advanced Nutrition Intelligence
-          </h2>
-          <p className="text-body-lg text-muted-foreground max-w-3xl mx-auto mb-8">
-            Enterprise-grade OCR technology combined with clinical AI for comprehensive dietary risk assessment and health optimization.
-          </p>
-          
-          {/* Primary Action */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-12">
-            <Link href="/scan" className="btn-primary text-lg px-8 py-4">
-              <Scan className="w-6 h-6" />
-              Launch Analysis Engine
-            </Link>
-            <Link href="/dashboard" className="btn-secondary text-lg px-8 py-4">
-              <History className="w-6 h-6" />
-              Analytics Dashboard  
-            </Link>
-          </div>
-        </div>
-
-        {/* Professional Capabilities Grid */}
-        <div className="grid-pro mb-20 animate-fade-up" style={{animationDelay: '0.1s'}}>
-          <div className="card-pro-hover p-8 text-center group">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-primary mb-6 group-hover:scale-110 transition-all duration-500">
-              <Scan className="w-10 h-10 text-white" />
-            </div>
-            <h3 className="text-title mb-4">Neural OCR Technology</h3>
-            <p className="text-caption leading-relaxed">Advanced computer vision with 99.7% accuracy for instant nutrition data extraction from any label format or condition.</p>
-          </div>
-          
-          <div className="card-pro-hover p-8 text-center group">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl gradient-accent mb-6 group-hover:scale-110 transition-all duration-500">
-              <TrendingUp className="w-10 h-10 text-white" />
-            </div>
-            <h3 className="text-title mb-4">Clinical Analytics Suite</h3>
-            <p className="text-caption leading-relaxed">Evidence-based analysis following AHA, ADA, and WHO guidelines for comprehensive cardiovascular and metabolic assessment.</p>
-          </div>
-          
-          <div className="card-pro-hover p-8 text-center group">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl gradient-surface mb-6 group-hover:scale-110 transition-all duration-500 border border-border/50">
-              <Brain className="w-10 h-10 text-primary" />
-            </div>
-            <h3 className="text-title mb-4">Predictive AI Engine</h3>
-            <p className="text-caption leading-relaxed">Machine learning algorithms delivering personalized recommendations with predictive health modeling and risk stratification.</p>
-          </div>
-        </div>
-
-        {/* Professional Analytics Dashboard */}
-        <div className="animate-fade-up" style={{animationDelay: '0.2s'}}>
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h3 className="text-headline mb-2">Recent Analytics</h3>
-              <p className="text-caption">Latest nutrition assessments and health insights</p>
-            </div>
-            <Link href="/dashboard" className="btn-ghost">
-              <History className="w-5 h-5" />
-              Full Dashboard
-            </Link>
-          </div>
-          
-          {loading ? (
-            <div className="space-y-6">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="card-pro p-8">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="skeleton h-6 w-2/3 mb-3"></div>
-                      <div className="skeleton h-4 w-1/3"></div>
-                    </div>
-                    <div className="skeleton h-12 w-20 rounded-xl"></div>
-                  </div>
+      {/* Main Dashboard Content */}
+      <main className="container-pro section-pro pb-24">
+        {loading ? (
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="card-pro p-6 animate-pulse">
+                  <div className="h-4 bg-muted rounded w-3/4 mb-4"></div>
+                  <div className="h-8 bg-muted rounded mb-2"></div>
+                  <div className="h-3 bg-muted rounded w-1/2"></div>
                 </div>
               ))}
             </div>
-          ) : recentScans.length > 0 ? (
-            <div className="space-y-6">
-              {recentScans.map((scan, index) => (
-                <div 
-                  key={scan.id} 
-                  className="card-interactive p-8 animate-slide-up"
-                  style={{animationDelay: `${index * 0.1}s`}}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h4 className="text-title mb-2">{scan.productName}</h4>
-                      <p className="text-caption mb-3">
-                        Analyzed on {scan.createdAt ? format(new Date(scan.createdAt), 'EEEE, MMMM do, yyyy \'at\' h:mm a') : 'Recently'}
-                      </p>
-                      <div className="flex items-center gap-4">
-                        <span className="text-caption">Health Score:</span>
-                        <div className={`flex items-center gap-2 px-4 py-2 rounded-xl ${getStatusStyle(scan.overallScore)}`}>
-                          {getStatusIcon(scan.overallScore)}
-                          <span className="font-bold text-lg">{scan.overallScore}</span>
-                        </div>
+          </div>
+        ) : (
+          <>
+            {/* Key Metrics Dashboard */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              {/* Total Scans */}
+              <div className="card-pro p-6 bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border-blue-500/20">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-blue-500/10">
+                    <BarChart3 className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-blue-600">{stats.totalScans}</p>
+                    <p className="text-sm text-muted-foreground">Total Scans</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {stats.weeklyScans} scans this week
+                </p>
+              </div>
+
+              {/* Health Score */}
+              <div className="card-pro p-6 bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/20">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-green-500/10">
+                    <Award className="w-6 h-6 text-green-600" />
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-green-600">{stats.healthyChoices}</p>
+                    <p className="text-sm text-muted-foreground">Healthy Choices</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {stats.totalScans > 0 ? Math.round((stats.healthyChoices / stats.totalScans) * 100) : 0}% success rate
+                </p>
+              </div>
+
+              {/* Current Streak */}
+              <div className="card-pro p-6 bg-gradient-to-r from-purple-500/10 to-violet-500/10 border-purple-500/20">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-purple-500/10">
+                    <Target className="w-6 h-6 text-purple-600" />
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-purple-600">{stats.streak}</p>
+                    <p className="text-sm text-muted-foreground">Day Streak</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Keep tracking daily
+                </p>
+              </div>
+
+              {/* Average Sodium */}
+              <div className="card-pro p-6 bg-gradient-to-r from-orange-500/10 to-amber-500/10 border-orange-500/20">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-orange-500/10">
+                    <AlertCircle className="w-6 h-6 text-orange-600" />
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-orange-600">{stats.averageSodium}mg</p>
+                    <p className="text-sm text-muted-foreground">Avg Sodium</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 text-sm">
+                  {getTrendIcon(stats.weeklyTrend.sodium)}
+                  <span className={getTrendColor(stats.weeklyTrend.sodium)}>
+                    {Math.abs(stats.weeklyTrend.sodium)}% vs last week
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Health Trends Analysis */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+              {/* Weekly Trends */}
+              <div className="card-pro p-6">
+                <h3 className="text-headline mb-6 flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" />
+                  Weekly Health Trends
+                </h3>
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-red-50 to-orange-50 border border-red-100">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-red-100">
+                        <span className="text-red-600 font-medium">Na</span>
+                      </div>
+                      <div>
+                        <p className="font-medium">Sodium Intake</p>
+                        <p className="text-sm text-muted-foreground">{stats.averageSodium}mg avg</p>
                       </div>
                     </div>
+                    <div className="flex items-center gap-2">
+                      {getTrendIcon(stats.weeklyTrend.sodium)}
+                      <span className={`font-bold ${getTrendColor(stats.weeklyTrend.sodium)}`}>
+                        {stats.weeklyTrend.sodium > 0 ? '+' : ''}{stats.weeklyTrend.sodium}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-100">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-amber-100">
+                        <span className="text-amber-600 font-medium">Su</span>
+                      </div>
+                      <div>
+                        <p className="font-medium">Sugar Intake</p>
+                        <p className="text-sm text-muted-foreground">{stats.averageSugar}g avg</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {getTrendIcon(stats.weeklyTrend.sugar)}
+                      <span className={`font-bold ${getTrendColor(stats.weeklyTrend.sugar)}`}>
+                        {stats.weeklyTrend.sugar > 0 ? '+' : ''}{stats.weeklyTrend.sugar}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-100">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-blue-100">
+                        <span className="text-blue-600 font-medium">Ca</span>
+                      </div>
+                      <div>
+                        <p className="font-medium">Carbohydrates</p>
+                        <p className="text-sm text-muted-foreground">Weekly tracking</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {getTrendIcon(stats.weeklyTrend.carbs)}
+                      <span className={`font-bold ${getTrendColor(stats.weeklyTrend.carbs)}`}>
+                        {stats.weeklyTrend.carbs > 0 ? '+' : ''}{stats.weeklyTrend.carbs}%
+                      </span>
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="card-pro p-16 text-center">
-              <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-muted/20 text-muted-foreground mb-8">
-                <Camera className="w-12 h-12" />
               </div>
-              <h4 className="text-title mb-4">Ready to Begin Professional Analysis</h4>
-              <p className="text-caption mb-8 max-w-md mx-auto leading-relaxed">
-                Initialize your health analytics journey with our enterprise-grade nutrition label scanning technology.
-              </p>
-              <Link href="/scan" className="btn-primary text-lg px-8 py-4">
-                <Brain className="w-6 h-6" />
-                Initialize Scanner
-              </Link>
+
+              {/* Improvement Recommendations */}
+              <div className="card-pro p-6">
+                <h3 className="text-headline mb-6 flex items-center gap-2">
+                  <Target className="w-5 h-5" />
+                  Health Recommendations
+                </h3>
+                {stats.improvementAreas.length > 0 ? (
+                  <div className="space-y-4">
+                    {stats.improvementAreas.map((area, index) => (
+                      <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-orange-50 border border-orange-100">
+                        <AlertCircle className="w-5 h-5 text-orange-500 mt-0.5" />
+                        <div>
+                          <p className="font-medium text-orange-900">{area}</p>
+                          <p className="text-sm text-orange-700 mt-1">
+                            Focus on this area to improve your health score
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <div className="p-4 rounded-2xl bg-green-100 w-fit mx-auto mb-4">
+                      <Award className="w-8 h-8 text-green-600" />
+                    </div>
+                    <h4 className="font-medium text-green-900 mb-2">Excellent Health Management!</h4>
+                    <p className="text-sm text-green-700">
+                      Your nutrition choices are well-balanced. Keep up the great work!
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-          )}
-        </div>
-      </section>
+
+            {/* Recent Scans */}
+            <div className="mb-8">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-headline flex items-center gap-2">
+                  <Activity className="w-5 h-5" />
+                  Recent Analysis
+                </h3>
+                <Link href="/history" className="btn-ghost">
+                  <Calendar className="w-4 h-4" />
+                  View All History
+                </Link>
+              </div>
+              
+              {recentScans.length === 0 ? (
+                <div className="card-pro p-12 text-center">
+                  <div className="p-4 rounded-2xl gradient-primary w-fit mx-auto mb-6">
+                    <Scan className="w-12 h-12 text-white" />
+                  </div>
+                  <h4 className="text-headline mb-4">Start Your Health Journey</h4>
+                  <p className="text-body text-muted-foreground mb-6 max-w-md mx-auto">
+                    Begin analyzing your nutrition intake with our advanced OCR technology and AI-powered health insights.
+                  </p>
+                  <Link href="/scan" className="btn-primary">
+                    <Camera className="w-5 h-5" />
+                    Scan First Product
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid gap-4">
+                  {recentScans.map((scan) => (
+                    <div key={scan.id} className={`card-pro p-6 border-l-4 bg-gradient-to-r ${getStatusGradient(scan.overallScore || 'orange')}`}>
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl">{getStatusIcon(scan.overallScore || 'orange')}</span>
+                          <div>
+                            <h4 className="font-semibold">{scan.productName}</h4>
+                            <p className="text-sm text-muted-foreground">
+                              {scan.createdAt ? format(new Date(scan.createdAt), 'MMM dd, yyyy • h:mm a') : 'Recently analyzed'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-lg">{scan.nutritionData?.calories || 0} cal</p>
+                          <p className="text-sm text-muted-foreground">per serving</p>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-3 gap-4 mb-4">
+                        <div className="text-center">
+                          <p className="text-sm text-muted-foreground mb-1">Sodium</p>
+                          <p className="font-bold">{scan.nutritionData?.sodium || 0}mg</p>
+                          <p className="text-xs text-muted-foreground">{scan.nutritionData?.sodiumDV || 0}% DV</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-sm text-muted-foreground mb-1">Sugar</p>
+                          <p className="font-bold">{scan.nutritionData?.sugar || 0}g</p>
+                          <p className="text-xs text-muted-foreground">{scan.nutritionData?.sugarDV || 0}% DV</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-sm text-muted-foreground mb-1">Carbs</p>
+                          <p className="font-bold">{scan.nutritionData?.carbohydrates || 0}g</p>
+                          <p className="text-xs text-muted-foreground">{scan.nutritionData?.carbohydratesDV || 0}% DV</p>
+                        </div>
+                      </div>
+                      
+                      {scan.aiSummary && (
+                        <div className="p-3 rounded-lg bg-background/50 border">
+                          <p className="text-sm text-muted-foreground">
+                            {scan.aiSummary.length > 120 ? scan.aiSummary.substring(0, 120) + '...' : scan.aiSummary}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Quick Actions */}
+            <div className="card-pro p-6">
+              <h3 className="text-headline mb-6 flex items-center gap-2">
+                <Zap className="w-5 h-5" />
+                Quick Actions
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Link href="/scan" className="btn-primary justify-center">
+                  <Scan className="w-5 h-5" />
+                  New Scan
+                </Link>
+                <Link href="/profile" className="btn-secondary justify-center">
+                  <Users className="w-5 h-5" />
+                  Update Profile
+                </Link>
+                <Link href="/history" className="btn-accent justify-center">
+                  <BarChart3 className="w-5 h-5" />
+                  View Reports
+                </Link>
+              </div>
+            </div>
+          </>
+        )}
+      </main>
       
       <BottomNavigation />
     </div>

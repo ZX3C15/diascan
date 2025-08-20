@@ -7,11 +7,11 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import LandingPage from "@/pages/LandingPage";
 import Home from "@/pages/Home";
 import Scan from "@/pages/Scan";
 import Results from "@/pages/Results";
 import History from "@/pages/History";
-import Dashboard from "@/pages/Dashboard";
 import Progress from "@/pages/Progress";
 import Profile from "@/pages/Profile";
 
@@ -56,9 +56,11 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 function Router() {
   return (
     <Switch>
-      {/* Redirect root to login */}
+      {/* Landing page for non-authenticated users */}
       <Route path="/">
-        <Redirect to="/login" />
+        <PublicRoute>
+          <LandingPage />
+        </PublicRoute>
       </Route>
       
       {/* Public routes */}
@@ -99,11 +101,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
       
-      <Route path="/dashboard">
-        <ProtectedRoute>
-          <Dashboard />
-        </ProtectedRoute>
-      </Route>
       
       <Route path="/progress">
         <ProtectedRoute>
