@@ -19,7 +19,20 @@ const Home: React.FC = () => {
       if (!user) return;
       
       try {
+        // Try to get from Firestore
         const scans = await getUserScans(user.uid);
+        
+        // Also check localStorage for any recent scans
+        const localScan = localStorage.getItem('latestScan');
+        if (localScan) {
+          const parsedScan = JSON.parse(localScan);
+          // Add local scan if it's not already in the list
+          const existingIds = scans.map(s => s.id);
+          if (!existingIds.includes(parsedScan.id)) {
+            scans.unshift(parsedScan);
+          }
+        }
+        
         setRecentScans(scans.slice(0, 3)); // Show only last 3 scans
       } catch (error) {
         console.error('Error loading scans:', error);

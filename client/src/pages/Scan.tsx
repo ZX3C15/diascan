@@ -120,7 +120,7 @@ const Scan: React.FC = () => {
       // Generate AI summary
       const aiSummary = await generateNutritionSummary(data.productName, nutritionData, analysisResult);
 
-      // Save to Firestore
+      // Save to Firestore (or local storage if Firestore fails)
       await saveNutritionScan({
         userId: user.uid,
         productName: data.productName,
@@ -130,6 +130,18 @@ const Scan: React.FC = () => {
         overallScore,
         extractedText: `Mock OCR data for ${data.productName}`
       });
+
+      // Store the latest scan in localStorage for immediate access
+      localStorage.setItem('latestScan', JSON.stringify({
+        id: 'temp-' + Date.now(),
+        userId: user.uid,
+        productName: data.productName,
+        nutritionData,
+        analysisResult,
+        aiSummary,
+        overallScore,
+        createdAt: new Date().toISOString()
+      }));
 
       toast({
         title: "Analysis complete!",
@@ -172,7 +184,7 @@ const Scan: React.FC = () => {
       // Generate AI summary
       const aiSummary = await generateNutritionSummary(productName, nutritionData, analysisResult);
 
-      // Save to Firestore
+      // Save to Firestore (or local storage if Firestore fails)
       await saveNutritionScan({
         userId: user.uid,
         productName,
@@ -182,6 +194,18 @@ const Scan: React.FC = () => {
         overallScore,
         extractedText: "OCR extracted text would go here"
       });
+
+      // Store the latest scan in localStorage for immediate access
+      localStorage.setItem('latestScan', JSON.stringify({
+        id: 'temp-' + Date.now(),
+        userId: user.uid,
+        productName,
+        nutritionData,
+        analysisResult,
+        aiSummary,
+        overallScore,
+        createdAt: new Date().toISOString()
+      }));
 
       toast({
         title: "Analysis complete!",

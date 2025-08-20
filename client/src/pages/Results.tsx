@@ -18,6 +18,16 @@ const Results: React.FC = () => {
       if (!user) return;
       
       try {
+        // First try to get from localStorage (immediate access)
+        const localScan = localStorage.getItem('latestScan');
+        if (localScan) {
+          const parsedScan = JSON.parse(localScan);
+          setLatestScan(parsedScan);
+          setLoading(false);
+          return;
+        }
+
+        // Fallback to Firestore
         const scans = await getUserScans(user.uid);
         if (scans.length > 0) {
           setLatestScan(scans[0]); // Get the most recent scan
