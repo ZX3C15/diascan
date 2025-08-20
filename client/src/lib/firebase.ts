@@ -1,23 +1,8 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from "firebase/auth";
-import { getFirestore, collection, addDoc, query, where, orderBy, getDocs, deleteDoc, doc, setDoc, getDoc } from "firebase/firestore";
+import { getFirestore, collection, addDoc, query, where, orderBy, getDocs, deleteDoc, doc } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import type { NutritionScan, InsertNutritionScan } from "@shared/schema";
-
-export interface UserHealthProfile {
-  healthConditions: string[];
-  dailyGoals: {
-    maxSodium: number;
-    maxSugar: number;
-    maxCalories: number;
-    maxCarbs: number;
-  };
-  age: number;
-  activityLevel: string;
-  dietaryRestrictions: string[];
-  fullName: string;
-  email: string;
-}
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "demo-key",
@@ -65,16 +50,30 @@ export const saveNutritionScan = async (scanData: Omit<InsertNutritionScan, 'use
     createdAt: new Date()
   };
   
+  // Always save to localStorage first for immediate access
+  const existingScans = localStorage.getItem('nutritionHistory');
+  let scans: NutritionScan[] = [];
+  if (existingScans) {
+    try {
+      scans = JSON.parse(existingScans) || [];
+    } catch (e) {
+      scans = [];
+    }
+  }
+  scans.unshift(scanWithId as NutritionScan);
+  localStorage.setItem('nutritionHistory', JSON.stringify(scans));
+  
+  // Try to save to Firebase as backup
   try {
     const docRef = await addDoc(collection(db, 'nutritionScans'), scanWithId);
     return docRef.id;
   } catch (error: any) {
     if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      throw new Error('Database not configured');
+      console.log('Firestore not properly configured. Scan saved locally.');
+      return scanWithId.id;
     }
     console.error('Firebase save error:', error);
-    throw error;
+    return scanWithId.id;
   }
 };
 
@@ -94,7 +93,7 @@ export const getUserScans = async (userId: string): Promise<NutritionScan[]> => 
   } catch (error: any) {
     if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
       console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      throw new Error('FIREBASE_NOT_CONFIGURED');
+      return [];
     }
     throw error;
   }
@@ -102,96 +101,4 @@ export const getUserScans = async (userId: string): Promise<NutritionScan[]> => 
 
 export const deleteScan = async (scanId: string): Promise<void> => {
   await deleteDoc(doc(db, 'nutritionScans', scanId));
-};
-
-// User profile functions
-export const saveUserProfile = async (userId: string, profile: UserHealthProfile): Promise<void> => {
-  try {
-    await setDoc(doc(db, 'userProfiles', userId), {
-      ...profile,
-      updatedAt: new Date()
-    });
-  } catch (error: any) {
-    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      throw new Error('Database not configured');
-    }
-    throw error;
-  }
-};
-
-export const getUserProfile = async (userId: string): Promise<UserHealthProfile | null> => {
-  try {
-    const docSnap = await getDoc(doc(db, 'userProfiles', userId));
-    if (docSnap.exists()) {
-      return docSnap.data() as UserHealthProfile;
-    }
-    return null;
-  } catch (error: any) {
-    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      return null;
-    }
-    throw error;
-  }
-};
-
-// Get latest scan for a user
-export const getLatestScan = async (userId: string): Promise<NutritionScan | null> => {
-  try {
-    const q = query(
-      collection(db, 'nutritionScans'),
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
-    );
-    
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return null;
-    }
-    
-    const doc = querySnapshot.docs[0];
-    return {
-      id: doc.id,
-      ...doc.data()
-    } as NutritionScan;
-  } catch (error: any) {
-    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      return null;
-    }
-    throw error;
-  }
-};
-
-// Save latest scan temporarily (for immediate access)
-export const saveLatestScan = async (userId: string, scanData: any): Promise<void> => {
-  try {
-    await setDoc(doc(db, 'latestScans', userId), {
-      ...scanData,
-      createdAt: new Date()
-    });
-  } catch (error: any) {
-    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      throw new Error('Database not configured');
-    }
-    throw error;
-  }
-};
-
-export const getLatestScanDirect = async (userId: string): Promise<any | null> => {
-  try {
-    const docSnap = await getDoc(doc(db, 'latestScans', userId));
-    if (docSnap.exists()) {
-      return docSnap.data();
-    }
-    return null;
-  } catch (error: any) {
-    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      return null;
-    }
-    throw error;
-  }
 };

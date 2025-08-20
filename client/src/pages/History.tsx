@@ -16,7 +16,6 @@ const History: React.FC = () => {
   const { toast } = useToast();
   const [scans, setScans] = useState<NutritionScan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [firebaseError, setFirebaseError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'green' | 'orange' | 'red'>('all');
   const [selectedScan, setSelectedScan] = useState<NutritionScan | null>(null);
   const [deleteModalScan, setDeleteModalScan] = useState<NutritionScan | null>(null);
@@ -26,21 +25,50 @@ const History: React.FC = () => {
       if (!user) return;
       
       try {
-        const firebaseScans = await getUserScans(user.uid);
-        setScans(firebaseScans);
-        setFirebaseError(null);
-      } catch (error: any) {
-        console.error('Error loading scans:', error);
-        if (error.message === 'FIREBASE_NOT_CONFIGURED') {
-          setFirebaseError('Firebase database is not properly configured. Your scans cannot be saved or retrieved until Firebase is set up.');
-        } else {
-          toast({
-            variant: "destructive",
-            title: "Error loading history",
-            description: "Failed to load scan history. Please try again.",
-          });
+        // Load localStorage data first for immediate display
+        let localScans: NutritionScan[] = [];
+        const localData = localStorage.getItem('nutritionHistory');
+        if (localData) {
+          try {
+            const parsedScans = JSON.parse(localData);
+            if (Array.isArray(parsedScans)) {
+              localScans = parsedScans;
+              setScans(localScans);
+              setLoading(false);
+            }
+          } catch (parseError) {
+            console.error('Error parsing localStorage data:', parseError);
+          }
         }
-        setScans([]);
+
+        // Try to load from Firestore and merge with local data
+        try {
+          const firebaseScans = await getUserScans(user.uid);
+          
+          // Only update if Firebase has actual data, otherwise keep localStorage data
+          if (firebaseScans && firebaseScans.length > 0) {
+            setScans(firebaseScans);
+            // Update localStorage with Firebase data
+            localStorage.setItem('nutritionHistory', JSON.stringify(firebaseScans));
+          } else if (localScans.length === 0) {
+            // If no data in either source, ensure scans is empty array
+            setScans([]);
+          }
+          // If Firebase is empty but localStorage has data, keep localStorage data
+        } catch (firebaseError) {
+          console.error('Firebase error:', firebaseError);
+          // Keep localStorage data if Firebase fails
+          if (localScans.length === 0) {
+            setScans([]);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading scans:', error);
+        toast({
+          variant: "destructive",
+          title: "Error loading history",
+          description: "Failed to load scan history. Please try again.",
+        });
       } finally {
         setLoading(false);
       }
@@ -51,12 +79,17 @@ const History: React.FC = () => {
 
   const handleDeleteScan = async (scanId: string) => {
     try {
-      // Update local state first for immediate feedback
+      // Update local state and localStorage first for immediate feedback
       const updatedScans = scans.filter(scan => scan.id !== scanId);
       setScans(updatedScans);
+      localStorage.setItem('nutritionHistory', JSON.stringify(updatedScans));
       
-      // Delete from Firebase
-      await deleteScan(scanId);
+      // Try to delete from Firebase as well
+      try {
+        await deleteScan(scanId);
+      } catch (firebaseError) {
+        console.log('Firebase delete failed, but local deletion successful');
+      }
       
       toast({
         title: "Scan deleted successfully",
@@ -64,11 +97,6 @@ const History: React.FC = () => {
       });
       setDeleteModalScan(null);
     } catch (error) {
-      console.error('Error deleting scan:', error);
-      // Reload scans if delete fails
-      const firebaseScans = await getUserScans(user!.uid);
-      setScans(firebaseScans);
-      
       toast({
         variant: "destructive",
         title: "Error deleting scan",
@@ -192,10 +220,7 @@ const History: React.FC = () => {
                       </h3>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Calendar className="w-3 h-3" />
-                        {scan.createdAt ? format(
-                          (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt),
-                          'MMM d, h:mm a'
-                        ) : 'Recent'}
+                        {scan.createdAt ? format(new Date(scan.createdAt), 'MMM d, h:mm a') : 'Recent'}
                       </div>
                     </div>
                   </div>
@@ -240,34 +265,8 @@ const History: React.FC = () => {
           </div>
         )}
 
-        {/* Firebase Configuration Error */}
-        {!loading && firebaseError && (
-          <div className="text-center py-16 animate-fade-up">
-            <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-2xl flex items-center justify-center">
-              <AlertTriangle className="w-12 h-12 text-red-500" />
-            </div>
-            <h3 className="text-xl font-semibold mb-2 text-red-600">Database Configuration Required</h3>
-            <p className="text-muted-foreground mb-6 max-w-lg mx-auto">
-              {firebaseError}
-            </p>
-            <div className="space-y-4">
-              <div className="bg-muted/50 p-4 rounded-xl text-left max-w-lg mx-auto">
-                <h4 className="font-semibold mb-2 text-sm">To fix this issue:</h4>
-                <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-                  <li>Set up a Firebase project at <code className="bg-muted px-1 rounded">console.firebase.google.com</code></li>
-                  <li>Enable Firestore Database with proper security rules</li>
-                  <li>Add your Firebase configuration keys to Replit Secrets</li>
-                </ol>
-              </div>
-              <Button onClick={() => setLocation('/scan')} size="lg" variant="outline">
-                Continue Scanning (Local Only)
-              </Button>
-            </div>
-          </div>
-        )}
-
         {/* Empty State */}
-        {!loading && !firebaseError && filteredScans.length === 0 && (
+        {!loading && filteredScans.length === 0 && (
           <div className="text-center py-16 animate-fade-up">
             <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-muted to-muted/50 rounded-2xl flex items-center justify-center">
               <TrendingUp className="w-12 h-12 text-muted-foreground" />
@@ -304,10 +303,7 @@ const History: React.FC = () => {
                 <div>
                   <h2 className="text-2xl font-bold">{selectedScan.productName || 'Scanned Product'}</h2>
                   <p className="text-muted-foreground">
-                    Scanned {selectedScan.createdAt ? format(
-                      (selectedScan.createdAt as any)?.toDate ? (selectedScan.createdAt as any).toDate() : new Date(selectedScan.createdAt),
-                      'MMMM d, yyyy \'at\' h:mm a'
-                    ) : 'recently'}
+                    Scanned {selectedScan.createdAt ? format(new Date(selectedScan.createdAt), 'MMMM d, yyyy \'at\' h:mm a') : 'recently'}
                   </p>
                 </div>
               </div>

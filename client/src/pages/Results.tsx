@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '@/components/ui/modal';
 import { Lightbox } from '@/components/ui/lightbox';
 import { useAuth } from '@/contexts/AuthContext';
-import { getLatestScanDirect } from '@/lib/firebase';
+import { getUserScans } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { NutritionScan } from '@shared/schema';
 import { format } from 'date-fns';
@@ -27,9 +27,19 @@ const Results: React.FC = () => {
       if (!user) return;
       
       try {
-        const latestScan = await getLatestScanDirect(user.uid);
-        if (latestScan) {
-          setLatestScan(latestScan);
+        // First try to get from localStorage (immediate access)
+        const localScan = localStorage.getItem('latestScan');
+        if (localScan) {
+          const parsedScan = JSON.parse(localScan);
+          setLatestScan(parsedScan);
+          setLoading(false);
+          return;
+        }
+
+        // Fallback to Firestore
+        const scans = await getUserScans(user.uid);
+        if (scans.length > 0) {
+          setLatestScan(scans[0]);
         }
       } catch (error) {
         console.error('Error loading latest scan:', error);
@@ -81,9 +91,14 @@ const Results: React.FC = () => {
   const handleSaveToHistory = () => {
     if (!latestScan) return;
     
+    // Add to localStorage history
+    const existingHistory = JSON.parse(localStorage.getItem('nutritionHistory') || '[]');
+    const updatedHistory = [latestScan, ...existingHistory.filter((scan: any) => scan.id !== latestScan.id)];
+    localStorage.setItem('nutritionHistory', JSON.stringify(updatedHistory));
+    
     toast({
       title: "Saved to history",
-      description: "This scan has been saved to your nutrition history.",
+      description: "This scan has been added to your nutrition history.",
     });
     
     setLocation('/history');
@@ -174,10 +189,7 @@ const Results: React.FC = () => {
             
             <h2 className="text-3xl font-bold mb-2">{latestScan.productName || 'Scanned Product'}</h2>
             <p className="text-muted-foreground mb-6">
-              Analyzed {latestScan.createdAt ? format(
-                (latestScan.createdAt as any)?.toDate ? (latestScan.createdAt as any).toDate() : new Date(latestScan.createdAt), 
-                'MMMM d, yyyy \'at\' h:mm a'
-              ) : 'just now'}
+              Analyzed {latestScan.createdAt ? format(new Date(latestScan.createdAt), 'MMMM d, yyyy \'at\' h:mm a') : 'just now'}
             </p>
 
             {/* Quick Stats */}

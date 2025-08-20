@@ -6,20 +6,29 @@ import { Button } from '@/components/ui/button';
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '@/components/ui/modal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { saveUserProfile, getUserProfile, type UserHealthProfile } from '@/lib/firebase';
 
-interface LocalUserProfile extends UserHealthProfile {
+interface UserProfile {
+  name: string;
+  age: number;
   weight: number;
   height: number;
+  healthConditions: string[];
+  dailyGoals: {
+    maxSodium: number;
+    maxSugar: number;
+    maxCalories: number;
+    maxCarbs: number;
+  };
+  activityLevel: 'sedentary' | 'light' | 'moderate' | 'active' | 'very-active';
+  dietaryRestrictions: string[];
 }
 
 const Profile: React.FC = () => {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [profile, setProfile] = useState<LocalUserProfile>({
-    fullName: user?.displayName || user?.email || 'User',
-    email: user?.email || '',
+  const [profile, setProfile] = useState<UserProfile>({
+    name: user?.displayName || user?.email || 'User',
     age: 30,
     weight: 70,
     height: 170,
@@ -38,55 +47,20 @@ const Profile: React.FC = () => {
   const [showConditionsModal, setShowConditionsModal] = useState(false);
 
   useEffect(() => {
-    const loadProfile = async () => {
-      if (!user) return;
-      
-      try {
-        const savedProfile = await getUserProfile(user.uid);
-        if (savedProfile) {
-          setProfile({
-            ...profile,
-            ...savedProfile,
-            weight: profile.weight, // Keep local UI fields
-            height: profile.height
-          });
-        }
-      } catch (error) {
-        console.error('Error loading profile:', error);
-      }
-    };
-
-    loadProfile();
-  }, [user]);
-
-  const saveProfile = async () => {
-    if (!user) return;
-    
-    try {
-      const profileToSave: UserHealthProfile = {
-        fullName: profile.fullName,
-        email: profile.email,
-        age: profile.age,
-        healthConditions: profile.healthConditions,
-        dailyGoals: profile.dailyGoals,
-        activityLevel: profile.activityLevel,
-        dietaryRestrictions: profile.dietaryRestrictions
-      };
-      
-      await saveUserProfile(user.uid, profileToSave);
-      toast({
-        title: "Profile saved",
-        description: "Your health profile has been updated successfully.",
-      });
-      setIsEditing(false);
-    } catch (error) {
-      console.error('Error saving profile:', error);
-      toast({
-        variant: "destructive",
-        title: "Error saving profile",
-        description: "Failed to save your profile. Please try again.",
-      });
+    // Load profile from localStorage
+    const savedProfile = localStorage.getItem('userProfile');
+    if (savedProfile) {
+      setProfile({ ...profile, ...JSON.parse(savedProfile) });
     }
+  }, []);
+
+  const saveProfile = () => {
+    localStorage.setItem('userProfile', JSON.stringify(profile));
+    toast({
+      title: "Profile saved",
+      description: "Your health profile has been updated successfully.",
+    });
+    setIsEditing(false);
   };
 
   const calculateBMI = () => {
@@ -151,7 +125,7 @@ const Profile: React.FC = () => {
               <User className="w-12 h-12" />
             </div>
             <div className="flex-1">
-              <h2 className="text-2xl font-bold mb-2">{profile.fullName}</h2>
+              <h2 className="text-2xl font-bold mb-2">{profile.name}</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
                   <span className="text-muted-foreground">Age</span>
@@ -241,8 +215,8 @@ const Profile: React.FC = () => {
                 <label className="block text-sm font-medium mb-2">Name</label>
                 <input
                   type="text"
-                  value={profile.fullName}
-                  onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
+                  value={profile.name}
+                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
                   className="input-pro"
                 />
               </div>

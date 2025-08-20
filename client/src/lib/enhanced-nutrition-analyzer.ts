@@ -1,6 +1,18 @@
 import type { NutritionData, AnalysisResult } from '@shared/schema';
-import { getUserProfile, getUserScans } from './firebase';
-import type { UserHealthProfile } from './firebase';
+
+// Enhanced health analysis with user profile awareness
+export interface UserHealthProfile {
+  healthConditions: string[];
+  dailyGoals: {
+    maxSodium: number;
+    maxSugar: number;
+    maxCalories: number;
+    maxCarbs: number;
+  };
+  age: number;
+  activityLevel: string;
+  dietaryRestrictions: string[];
+}
 
 export interface EnhancedAnalysisResult extends AnalysisResult {
   personalizedScore: number;
@@ -41,18 +53,19 @@ export interface ProductAlternative {
 }
 
 class EnhancedNutritionAnalyzer {
-  async analyzeNutritionWithProfile(nutritionData: NutritionData, userId?: string): Promise<EnhancedAnalysisResult> {
-    let userProfile: UserHealthProfile | null = null;
-    let scanHistory: any[] = [];
-    
-    if (userId) {
-      try {
-        userProfile = await getUserProfile(userId);
-        scanHistory = await getUserScans(userId);
-      } catch (error) {
-        console.error('Error loading user data:', error);
-      }
-    }
+  private getUserProfile(): UserHealthProfile | null {
+    const saved = localStorage.getItem('userProfile');
+    return saved ? JSON.parse(saved) : null;
+  }
+
+  private getScanHistory(): any[] {
+    const saved = localStorage.getItem('nutritionHistory');
+    return saved ? JSON.parse(saved) : [];
+  }
+
+  analyzeNutritionWithProfile(nutritionData: NutritionData): EnhancedAnalysisResult {
+    const userProfile = this.getUserProfile();
+    const scanHistory = this.getScanHistory();
     
     // Base analysis
     const baseAnalysis = this.performBaseAnalysis(nutritionData);
@@ -98,13 +111,13 @@ class EnhancedNutritionAnalyzer {
     
     if (sodium <= 140) {
       status = 'green';
-      message = `EXCELLENT sodium level (${sodium}mg) - Supports optimal cardiovascular function, kidney health, and fluid balance. This meets FDA "Low Sodium" standards and aligns with heart-healthy eating patterns recommended by the American Heart Association.`;
+      message = 'Low sodium content - excellent for heart health and blood pressure management.';
     } else if (sodium <= 400) {
       status = 'orange';
-      message = `MODERATE sodium level (${sodium}mg) - Within acceptable range but requires daily monitoring. Contributes ${dailyValue}% to daily limit. May cause mild fluid retention in sensitive individuals. Balance with potassium-rich foods (bananas, spinach) to counteract effects.`;
+      message = 'Moderate sodium content - monitor daily intake, especially if you have high blood pressure.';
     } else {
       status = 'red';
-      message = `HIGH sodium level (${sodium}mg) - Exceeds healthy limits and poses cardiovascular risk. Provides ${dailyValue}% of daily allowance in single serving. Can trigger immediate blood pressure elevation in hypertensive individuals and cause pronounced fluid retention within 2-4 hours.`;
+      message = 'High sodium content - may contribute to high blood pressure and cardiovascular issues.';
     }
 
     return {
@@ -122,13 +135,13 @@ class EnhancedNutritionAnalyzer {
     
     if (sugar <= 5) {
       status = 'green';
-      message = `EXCELLENT sugar level (${sugar}g) - Minimal glycemic impact supporting stable blood glucose, sustained energy levels, and optimal insulin sensitivity. Promotes healthy dental enamel and reduces inflammation markers. Safe for diabetic individuals and aligns with metabolic health goals.`;
+      message = 'Low sugar content - supports stable blood glucose levels and dental health.';
     } else if (sugar <= 15) {
       status = 'orange';
-      message = `MODERATE sugar level (${sugar}g) - Will cause mild blood glucose elevation lasting 1-2 hours. Represents ${Math.round((sugar/25)*100)}% of daily added sugar limit for women. May trigger mild cravings 2-3 hours post-consumption as blood sugar normalizes.`;
+      message = 'Moderate sugar content - be mindful of total daily sugar intake from all sources.';
     } else {
       status = 'red';
-      message = `HIGH sugar level (${sugar}g) - Will cause significant blood glucose spike within 15-30 minutes, followed by reactive hypoglycemia crash. Exceeds ${Math.round((sugar/25)*100)}% of daily sugar recommendation. Increases diabetes risk and promotes inflammatory pathways throughout body.`;
+      message = 'High sugar content - may cause blood sugar spikes and contribute to diabetes risk.';
     }
 
     return {
@@ -146,13 +159,13 @@ class EnhancedNutritionAnalyzer {
     
     if (carbs <= 15) {
       status = 'green';
-      message = `EXCELLENT carb level (${carbs}g) - Minimal glycemic load with stable blood sugar response. Represents 1 carb serving equivalent. Suitable for low-carb diets and diabetes management. Provides ${dailyValue}% of daily carb intake while maintaining metabolic flexibility.`;
+      message = 'Low carbohydrate content - minimal impact on blood sugar levels.';
     } else if (carbs <= 30) {
       status = 'orange';
-      message = `MODERATE carb level (${carbs}g) - Equivalent to 2 carb servings, causing moderate blood glucose elevation for 2-3 hours. Best consumed pre-workout or with protein/fat to slow absorption rate. Contributes ${dailyValue}% to daily carbohydrate allowance.`;
+      message = 'Moderate carbohydrate content - consider pairing with protein to slow absorption.';
     } else {
       status = 'red';
-      message = `HIGH carb level (${carbs}g) - Substantial glycemic impact equivalent to ${Math.round(carbs/15)} carb servings. Will significantly elevate blood glucose for 3-4 hours. Provides ${dailyValue}% of daily carb limit and may interfere with fat burning metabolism for 4-6 hours post-consumption.`;
+      message = 'High carbohydrate content - may significantly impact blood glucose levels.';
     }
 
     return {
@@ -170,13 +183,13 @@ class EnhancedNutritionAnalyzer {
     
     if (satFat <= 3) {
       status = 'green';
-      message = `EXCELLENT saturated fat level (${satFat}g) - Supports optimal LDL cholesterol levels and cardiovascular health. Provides ${dailyValue}% of daily limit, leaving room for other nutritious sources. Promotes healthy inflammatory balance and arterial function.`;
+      message = 'Low saturated fat content - supports healthy cholesterol levels.';
     } else if (satFat <= 7) {
       status = 'orange';
-      message = `MODERATE saturated fat level (${satFat}g) - Uses ${dailyValue}% of recommended daily limit (20g for 2000-cal diet). May slightly elevate LDL cholesterol if consumed regularly. Balance with omega-3 fatty acids and monounsaturated fats for optimal lipid profile.`;
+      message = 'Moderate saturated fat content - monitor total daily saturated fat intake.';
     } else {
       status = 'red';
-      message = `HIGH saturated fat level (${satFat}g) - Exceeds healthy limits and uses ${dailyValue}% of daily allowance. Can significantly increase LDL cholesterol within 2-4 weeks of regular intake. Promotes inflammatory pathways and atherosclerotic plaque formation, increasing cardiovascular disease risk by 17-23%.`;
+      message = 'High saturated fat content - may contribute to elevated cholesterol and heart disease risk.';
     }
 
     return {
@@ -289,7 +302,7 @@ class EnhancedNutritionAnalyzer {
     // Pattern-based recommendations from scan history
     const recentHighSodiumScans = scanHistory.filter(scan => 
       scan.nutritionData?.sodium > 400 && 
-      new Date(scan.createdAt?.toDate?.() || scan.createdAt) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+      new Date(scan.createdAt) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
     ).length;
 
     if (recentHighSodiumScans >= 3) {
@@ -441,7 +454,7 @@ class EnhancedNutritionAnalyzer {
 
     // Pattern analysis
     const recentScans = scanHistory.filter(scan => 
-      new Date(scan.createdAt?.toDate?.() || scan.createdAt) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+      new Date(scan.createdAt) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     );
 
     if (recentScans.length >= 5) {
@@ -481,101 +494,26 @@ class EnhancedNutritionAnalyzer {
   private generateRecommendations(sodium: any, sugar: any, carbs: any, satFat: any): string[] {
     const recommendations: string[] = [];
     
-    // Detailed Sodium Analysis
-    if (sodium.status === 'red') {
-      recommendations.push(
-        `🧂 **HIGH SODIUM ALERT (${sodium.value}mg)**: This product contains excessive sodium levels. ` +
-        `HIGH-SODIUM IMPACT: Can cause fluid retention, elevated blood pressure, and strain on kidneys. ` +
-        `IMMEDIATE ACTION: Drink extra water, avoid additional salt today, and choose fresh fruits/vegetables for next meals. ` +
-        `BETTER CHOICES: Look for "No Salt Added" or "Low Sodium" versions (under 140mg). Read labels carefully - even "reduced sodium" can be high. ` +
-        `LONG-TERM: Regular high sodium intake significantly increases stroke risk by 23% and heart disease by 17% according to medical studies.`
-      );
-    } else if (sodium.status === 'orange') {
-      recommendations.push(
-        `🧂 **MODERATE SODIUM (${sodium.value}mg)**: This product has moderate sodium levels requiring attention. ` +
-        `HEALTH IMPACT: May contribute to gradual blood pressure elevation and cardiovascular stress over time. ` +
-        `BALANCE STRATEGY: Limit other sodium sources today - avoid processed foods, restaurant meals, and added table salt. ` +
-        `ALTERNATIVES: Consider homemade versions with herbs/spices instead of salt, or brands specifically labeled "reduced sodium." ` +
-        `MONITORING: Track your daily sodium intake - aim for under 2,300mg total (1 teaspoon of salt).`
-      );
+    if (sodium.status === 'red' || sodium.status === 'orange') {
+      recommendations.push('Choose lower sodium alternatives when possible (less than 140mg per serving is ideal)');
     }
     
-    // Detailed Sugar Analysis
-    if (sugar.status === 'red') {
-      recommendations.push(
-        `🍯 **HIGH SUGAR WARNING (${sugar.value}g)**: This product contains concerning sugar levels. ` +
-        `BLOOD SUGAR IMPACT: Will cause rapid glucose spike, followed by crash, leading to hunger and cravings within 2-3 hours. ` +
-        `IMMEDIATE ACTION: Have protein/fiber alongside to slow absorption. Take a 10-minute walk after eating to help glucose uptake. ` +
-        `DIABETES RISK: Regular high sugar intake increases Type 2 diabetes risk by 26% and accelerates insulin resistance development. ` +
-        `BETTER OPTIONS: Choose unsweetened versions, fresh fruits, or products with natural sweeteners like stevia or monk fruit.`
-      );
-    } else if (sugar.status === 'orange') {
-      recommendations.push(
-        `🍯 **MODERATE SUGAR (${sugar.value}g)**: This product has notable sugar content requiring mindful consumption. ` +
-        `METABOLIC IMPACT: May contribute to blood sugar fluctuations and afternoon energy crashes. ` +
-        `TIMING STRATEGY: Best consumed earlier in the day when metabolism is more active, or post-workout when muscles can utilize glucose efficiently. ` +
-        `PORTION CONTROL: Consider eating half now, saving the rest for later, or sharing with someone to reduce sugar load. ` +
-        `DAILY LIMIT: Women should limit added sugars to 25g/day, men to 37g/day - this product uses ${Math.round((sugar.value/25)*100)}% of daily limit.`
-      );
+    if (sugar.status === 'red' || sugar.status === 'orange') {
+      recommendations.push('Look for unsweetened versions or limit portion size to reduce sugar intake');
     }
     
-    // Detailed Carbohydrate Analysis
-    if (carbs.status === 'red') {
-      recommendations.push(
-        `🌾 **HIGH CARBOHYDRATE CONTENT (${carbs.value}g)**: This product will significantly impact blood glucose levels. ` +
-        `GLYCEMIC IMPACT: Equivalent to approximately ${Math.round(carbs.value/4)} teaspoons of sugar in terms of blood glucose effect. ` +
-        `COMBINATION STRATEGY: MUST pair with protein (nuts, Greek yogurt, lean meat) and healthy fats (avocado, olive oil) to slow digestion and prevent glucose spikes. ` +
-        `TIMING: Best consumed pre-exercise when muscles can immediately utilize glucose, or earlier in day when insulin sensitivity is highest. ` +
-        `DIABETES CONSIDERATION: If pre-diabetic or diabetic, this product may require medication adjustment or should be avoided entirely - consult healthcare provider.`
-      );
-    } else if (carbs.status === 'orange') {
-      recommendations.push(
-        `🌾 **MODERATE CARBS (${carbs.value}g)**: This product will moderately affect blood sugar levels. ` +
-        `SMART PAIRING: Combine with fiber-rich vegetables or protein to create balanced meal and prevent glucose spikes. ` +
-        `ACTIVITY TIP: A 15-minute walk after eating can reduce blood glucose impact by 20-30%. ` +
-        `MEAL TIMING: Consider as part of post-workout meal when carbs are better utilized for muscle recovery. ` +
-        `PORTION AWARENESS: This represents ${Math.round((carbs.value/45)*100)}% of a standard carb serving - be mindful of other carbs in your meal.`
-      );
+    if (carbs.status === 'red' || carbs.status === 'orange') {
+      recommendations.push('Pair with protein and healthy fats to slow carbohydrate absorption');
     }
     
-    // Detailed Saturated Fat Analysis
-    if (satFat.status === 'red') {
-      recommendations.push(
-        `🧈 **HIGH SATURATED FAT (${satFat.value}g)**: This product contains concerning levels of saturated fat. ` +
-        `CHOLESTEROL IMPACT: May raise LDL (bad) cholesterol levels within 2-4 weeks of regular consumption, increasing heart disease risk. ` +
-        `INFLAMMATION EFFECT: High saturated fat triggers inflammatory responses that can worsen arthritis, cardiovascular disease, and metabolic disorders. ` +
-        `BALANCE STRATEGY: Include omega-3 rich foods today (fatty fish, walnuts, flaxseeds) and antioxidant-rich berries to counteract inflammatory effects. ` +
-        `HEALTHIER SWAPS: Choose products with unsaturated fats instead - nuts, seeds, olive oil, avocados provide beneficial fats your body needs.`
-      );
-    } else if (satFat.status === 'orange') {
-      recommendations.push(
-        `🧈 **MODERATE SATURATED FAT (${satFat.value}g)**: This product contains notable saturated fat requiring balance. ` +
-        `DAILY CONTEXT: Represents ${Math.round((satFat.value/20)*100)}% of recommended daily limit (20g for 2000-calorie diet). ` +
-        `BALANCE APPROACH: Compensate by choosing lean proteins and plant-based fats for remaining meals today. ` +
-        `HEART HEALTH TIP: Include soluble fiber foods (oats, beans, apples) which can help lower cholesterol absorption. ` +
-        `FREQUENCY: Occasional consumption is acceptable, but avoid making high saturated fat foods daily staples.`
-      );
+    if (satFat.status === 'red' || satFat.status === 'orange') {
+      recommendations.push('Balance with foods high in unsaturated fats like nuts, seeds, and avocado');
     }
     
-    // Positive recommendations for healthy products
     if (recommendations.length === 0) {
-      recommendations.push(
-        `✅ **EXCELLENT NUTRITIONAL CHOICE**: This product aligns well with healthy dietary guidelines and supports your wellness goals. ` +
-        `HEALTH BENEFITS: Low in concerning nutrients while providing essential nutrition - perfect for daily consumption. ` +
-        `OPTIMIZATION TIPS: Consider timing with physical activity to maximize nutrient utilization, and pair with complementary foods for complete nutrition. ` +
-        `LIFESTYLE INTEGRATION: Products like this should form the foundation of your daily diet - aim for 80% of food choices to have similar profiles. ` +
-        `PORTION GUIDANCE: While nutritionally sound, practice mindful eating and honor hunger/fullness cues for optimal health outcomes.`
-      );
+      recommendations.push('This product aligns well with healthy dietary guidelines');
+      recommendations.push('Consider portion control as part of a balanced diet');
     }
-    
-    // Add comprehensive lifestyle recommendations
-    recommendations.push(
-      `💡 **LIFESTYLE ENHANCEMENT TIPS**: ` +
-      `HYDRATION: Drink 8oz water with this product to aid digestion and nutrient absorption. ` +
-      `MOVEMENT: Take stairs instead of elevator today, or do 5-10 squats to help glucose metabolism. ` +
-      `MINDFUL EATING: Eat slowly, chew thoroughly (20+ times per bite), and put utensils down between bites to improve satiety signals. ` +
-      `SLEEP CONNECTION: Poor sleep (under 7 hours) makes your body handle sugars and fats worse - prioritize rest tonight.`
-    );
     
     return recommendations;
   }
