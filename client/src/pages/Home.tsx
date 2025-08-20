@@ -497,7 +497,10 @@ const Home: React.FC = () => {
                           <div>
                             <h4 className="font-semibold">{scan.productName}</h4>
                             <p className="text-sm text-muted-foreground">
-                              {scan.createdAt ? format(new Date(scan.createdAt), 'MMM dd, yyyy • h:mm a') : 'Recently analyzed'}
+                              {scan.createdAt ? format(
+                                (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt),
+                                'MMM dd, yyyy • h:mm a'
+                              ) : 'Recently analyzed'}
                             </p>
                           </div>
                         </div>

@@ -419,7 +419,10 @@ const Dashboard: React.FC = () => {
                     <div>
                       <p className="font-medium">{scan.productName || 'Unknown Product'}</p>
                       <p className="text-sm text-muted-foreground">
-                        {scan.createdAt ? format(new Date(scan.createdAt), 'MMM d, h:mm a') : 'Recently'}
+                        {scan.createdAt ? format(
+                          (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt),
+                          'MMM d, h:mm a'
+                        ) : 'Recently'}
                       </p>
                     </div>
                   </div>

@@ -174,7 +174,10 @@ const Results: React.FC = () => {
             
             <h2 className="text-3xl font-bold mb-2">{latestScan.productName || 'Scanned Product'}</h2>
             <p className="text-muted-foreground mb-6">
-              Analyzed {latestScan.createdAt ? format(new Date(latestScan.createdAt), 'MMMM d, yyyy \'at\' h:mm a') : 'just now'}
+              Analyzed {latestScan.createdAt ? format(
+                (latestScan.createdAt as any)?.toDate ? (latestScan.createdAt as any).toDate() : new Date(latestScan.createdAt), 
+                'MMMM d, yyyy \'at\' h:mm a'
+              ) : 'just now'}
             </p>
 
             {/* Quick Stats */}

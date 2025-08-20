@@ -186,7 +186,10 @@ const History: React.FC = () => {
                       </h3>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Calendar className="w-3 h-3" />
-                        {scan.createdAt ? format(new Date(scan.createdAt), 'MMM d, h:mm a') : 'Recent'}
+                        {scan.createdAt ? format(
+                          (scan.createdAt as any)?.toDate ? (scan.createdAt as any).toDate() : new Date(scan.createdAt),
+                          'MMM d, h:mm a'
+                        ) : 'Recent'}
                       </div>
                     </div>
                   </div>
@@ -269,7 +272,10 @@ const History: React.FC = () => {
                 <div>
                   <h2 className="text-2xl font-bold">{selectedScan.productName || 'Scanned Product'}</h2>
                   <p className="text-muted-foreground">
-                    Scanned {selectedScan.createdAt ? format(new Date(selectedScan.createdAt), 'MMMM d, yyyy \'at\' h:mm a') : 'recently'}
+                    Scanned {selectedScan.createdAt ? format(
+                      (selectedScan.createdAt as any)?.toDate ? (selectedScan.createdAt as any).toDate() : new Date(selectedScan.createdAt),
+                      'MMMM d, yyyy \'at\' h:mm a'
+                    ) : 'recently'}
                   </p>
                 </div>
               </div>
