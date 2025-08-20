@@ -94,7 +94,7 @@ export const getUserScans = async (userId: string): Promise<NutritionScan[]> => 
   } catch (error: any) {
     if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
       console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      return [];
+      throw new Error('FIREBASE_NOT_CONFIGURED');
     }
     throw error;
   }

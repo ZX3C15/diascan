@@ -16,6 +16,7 @@ const History: React.FC = () => {
   const { toast } = useToast();
   const [scans, setScans] = useState<NutritionScan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [firebaseError, setFirebaseError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'green' | 'orange' | 'red'>('all');
   const [selectedScan, setSelectedScan] = useState<NutritionScan | null>(null);
   const [deleteModalScan, setDeleteModalScan] = useState<NutritionScan | null>(null);
@@ -27,13 +28,18 @@ const History: React.FC = () => {
       try {
         const firebaseScans = await getUserScans(user.uid);
         setScans(firebaseScans);
-      } catch (error) {
+        setFirebaseError(null);
+      } catch (error: any) {
         console.error('Error loading scans:', error);
-        toast({
-          variant: "destructive",
-          title: "Error loading history",
-          description: "Failed to load scan history. Please try again.",
-        });
+        if (error.message === 'FIREBASE_NOT_CONFIGURED') {
+          setFirebaseError('Firebase database is not properly configured. Your scans cannot be saved or retrieved until Firebase is set up.');
+        } else {
+          toast({
+            variant: "destructive",
+            title: "Error loading history",
+            description: "Failed to load scan history. Please try again.",
+          });
+        }
         setScans([]);
       } finally {
         setLoading(false);
@@ -234,8 +240,34 @@ const History: React.FC = () => {
           </div>
         )}
 
+        {/* Firebase Configuration Error */}
+        {!loading && firebaseError && (
+          <div className="text-center py-16 animate-fade-up">
+            <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-2xl flex items-center justify-center">
+              <AlertTriangle className="w-12 h-12 text-red-500" />
+            </div>
+            <h3 className="text-xl font-semibold mb-2 text-red-600">Database Configuration Required</h3>
+            <p className="text-muted-foreground mb-6 max-w-lg mx-auto">
+              {firebaseError}
+            </p>
+            <div className="space-y-4">
+              <div className="bg-muted/50 p-4 rounded-xl text-left max-w-lg mx-auto">
+                <h4 className="font-semibold mb-2 text-sm">To fix this issue:</h4>
+                <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+                  <li>Set up a Firebase project at <code className="bg-muted px-1 rounded">console.firebase.google.com</code></li>
+                  <li>Enable Firestore Database with proper security rules</li>
+                  <li>Add your Firebase configuration keys to Replit Secrets</li>
+                </ol>
+              </div>
+              <Button onClick={() => setLocation('/scan')} size="lg" variant="outline">
+                Continue Scanning (Local Only)
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Empty State */}
-        {!loading && filteredScans.length === 0 && (
+        {!loading && !firebaseError && filteredScans.length === 0 && (
           <div className="text-center py-16 animate-fade-up">
             <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-muted to-muted/50 rounded-2xl flex items-center justify-center">
               <TrendingUp className="w-12 h-12 text-muted-foreground" />
