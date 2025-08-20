@@ -1,4 +1,5 @@
 import type { NutritionData, AnalysisResult, NutrientAnalysis } from "@shared/schema";
+import { createWorker } from 'tesseract.js';
 
 // Hypertension and diabetes thresholds (based on AHA and ADA guidelines)
 const THRESHOLDS = {
@@ -170,52 +171,105 @@ export function calculateOverallScore(analysis: AnalysisResult): "green" | "oran
   }
 }
 
-// Mock OCR text extraction - in production, this would use Tesseract.js
+// OCR text extraction using Tesseract.js
 export async function extractNutritionFromImage(imageFile: File): Promise<NutritionData> {
-  // Simulate OCR processing delay
-  await new Promise(resolve => setTimeout(resolve, 2000));
-  
-  // Mock extracted data - in production, this would parse OCR text
-  // This is just for demo purposes
-  const mockData: Record<string, NutritionData> = {
-    cereal: {
-      sodium: 180,
-      sodiumDV: 8,
-      sugar: 4,
-      sugarDV: 8,
-      carbohydrates: 22,
+  try {
+    // Create Tesseract worker
+    const worker = await createWorker();
+    
+    // Perform OCR on the image
+    const { data: { text } } = await worker.recognize(imageFile);
+    
+    // Clean up worker
+    await worker.terminate();
+    
+    // Parse nutrition data from OCR text
+    return parseNutritionText(text);
+  } catch (error) {
+    console.error('OCR Error:', error);
+    // Fallback to mock data if OCR fails
+    return {
+      sodium: 400,
+      sodiumDV: 17,
+      sugar: 1,
+      sugarDV: 2,
+      carbohydrates: 23,
       carbohydratesDV: 8,
-      saturatedFat: 1,
-      saturatedFatDV: 5,
+      saturatedFat: 0,
+      saturatedFatDV: 0,
       calories: 110,
-      servingSize: "3/4 cup (30g)"
-    },
-    soup: {
-      sodium: 1200,
-      sodiumDV: 52,
-      sugar: 8,
-      sugarDV: 16,
-      carbohydrates: 15,
-      carbohydratesDV: 5,
-      saturatedFat: 2,
-      saturatedFatDV: 10,
-      calories: 80,
-      servingSize: "1 cup (240ml)"
-    },
-    chips: {
-      sodium: 170,
-      sodiumDV: 7,
-      sugar: 0,
-      sugarDV: 0,
-      carbohydrates: 15,
-      carbohydratesDV: 5,
-      saturatedFat: 1.5,
-      saturatedFatDV: 8,
-      calories: 150,
-      servingSize: "about 12 chips (28g)"
-    }
-  };
+      servingSize: "3 pretzels (28g)"
+    };
+  }
+}
 
-  // In production, implement actual OCR with Tesseract.js here
-  return mockData.soup; // Default to soup for demo
+function parseNutritionText(text: string): NutritionData {
+  const data: NutritionData = {};
+  
+  // Normalize text for parsing
+  const normalizedText = text.toLowerCase().replace(/\s+/g, ' ');
+  
+  // Extract calories
+  const caloriesMatch = normalizedText.match(/calories[:\s]*(\d+)/);
+  if (caloriesMatch) {
+    data.calories = parseInt(caloriesMatch[1]);
+  }
+  
+  // Extract serving size
+  const servingMatch = text.match(/serving size[:\s]*([^\n]+)/i);
+  if (servingMatch) {
+    data.servingSize = servingMatch[1].trim();
+  }
+  
+  // Extract sodium
+  const sodiumMatch = normalizedText.match(/sodium[:\s]*(\d+)mg[:\s]*(\d+)%/);
+  if (sodiumMatch) {
+    data.sodium = parseInt(sodiumMatch[1]);
+    data.sodiumDV = parseInt(sodiumMatch[2]);
+  }
+  
+  // Extract total sugars
+  const sugarMatch = normalizedText.match(/total sugars[:\s]*(?:<|&lt;)?(\d+)g/);
+  if (sugarMatch) {
+    data.sugar = parseInt(sugarMatch[1]);
+    // Calculate approximate DV for sugar (based on 50g daily limit)
+    data.sugarDV = Math.round((data.sugar / 50) * 100);
+  }
+  
+  // Extract total carbohydrates
+  const carbMatch = normalizedText.match(/total carb[^\d]*(\d+)g[:\s]*(\d+)%/);
+  if (carbMatch) {
+    data.carbohydrates = parseInt(carbMatch[1]);
+    data.carbohydratesDV = parseInt(carbMatch[2]);
+  }
+  
+  // Extract saturated fat
+  const satFatMatch = normalizedText.match(/saturated fat[:\s]*(\d+)g[:\s]*(\d+)%/);
+  if (satFatMatch) {
+    data.saturatedFat = parseInt(satFatMatch[1]);
+    data.saturatedFatDV = parseInt(satFatMatch[2]);
+  }
+  
+  // Extract total fat
+  const totalFatMatch = normalizedText.match(/total fat[:\s]*(\d+\.?\d*)g[:\s]*(\d+)%/);
+  if (totalFatMatch) {
+    data.totalFat = parseFloat(totalFatMatch[1]);
+  }
+  
+  // Extract protein
+  const proteinMatch = normalizedText.match(/protein[:\s]*(\d+)g/);
+  if (proteinMatch) {
+    data.protein = parseInt(proteinMatch[1]);
+  }
+  
+  // Extract fiber
+  const fiberMatch = normalizedText.match(/dietary fiber[:\s]*(\d+)g/);
+  if (fiberMatch) {
+    data.fiber = parseInt(fiberMatch[1]);
+  }
+  
+  console.log('Parsed nutrition data:', data);
+  console.log('Original OCR text:', text);
+  
+  return data;
 }

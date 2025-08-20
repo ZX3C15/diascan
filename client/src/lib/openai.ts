@@ -3,16 +3,21 @@ import type { AnalysisResult, NutritionData } from "@shared/schema";
 
 // Note: This should be called from a server-side function in production
 // For demo purposes, we'll simulate the AI analysis
-const openai = new OpenAI({ 
-  apiKey: import.meta.env.VITE_OPENAI_API_KEY || "demo-key",
+const openai = import.meta.env.VITE_OPENAI_API_KEY ? new OpenAI({ 
+  apiKey: import.meta.env.VITE_OPENAI_API_KEY,
   dangerouslyAllowBrowser: true // Only for demo - use server-side in production
-});
+}) : null;
 
 export async function generateNutritionSummary(
   productName: string,
   nutritionData: NutritionData,
   analysisResult: AnalysisResult
 ): Promise<string> {
+  // Check if OpenAI API key is available
+  if (!openai) {
+    return "Nutritional analysis completed. The detailed breakdown shows the sodium, sugar, carbohydrate, and fat content relative to daily recommended values for managing hypertension and diabetes.";
+  }
+  
   try {
     const prompt = `
     Analyze this nutritional information for "${productName}" and provide a clear, informative summary focusing on hypertension and diabetes management:

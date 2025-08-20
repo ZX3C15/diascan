@@ -61,10 +61,8 @@ const Register: React.FC = () => {
     <div className="min-h-screen flex flex-col">
       {/* Header */}
       <div className="hero-gradient text-white p-6 text-center relative">
-        <Link href="/login">
-          <a className="absolute left-6 top-6 p-2 text-white/80 hover:text-white">
-            <ArrowLeft className="w-6 h-6" />
-          </a>
+        <Link href="/login" className="absolute left-6 top-6 p-2 text-white/80 hover:text-white">
+          <ArrowLeft className="w-6 h-6" />
         </Link>
         <div className="max-w-md mx-auto">
           <h1 className="text-3xl font-bold mb-2">Create Account</h1>

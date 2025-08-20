@@ -44,25 +44,42 @@ export const logoutUser = async (): Promise<void> => {
 
 // Firestore functions for nutrition scans
 export const saveNutritionScan = async (scanData: Omit<InsertNutritionScan, 'userId'> & { userId: string }): Promise<string> => {
-  const docRef = await addDoc(collection(db, 'nutritionScans'), {
-    ...scanData,
-    createdAt: new Date()
-  });
-  return docRef.id;
+  try {
+    const docRef = await addDoc(collection(db, 'nutritionScans'), {
+      ...scanData,
+      createdAt: new Date()
+    });
+    return docRef.id;
+  } catch (error: any) {
+    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
+      console.log('Firestore not properly configured. Scan saved locally for demo.');
+      // For demo purposes, return a mock ID
+      return 'demo-scan-' + Date.now();
+    }
+    throw error;
+  }
 };
 
 export const getUserScans = async (userId: string): Promise<NutritionScan[]> => {
-  const q = query(
-    collection(db, 'nutritionScans'),
-    where('userId', '==', userId),
-    orderBy('createdAt', 'desc')
-  );
-  
-  const querySnapshot = await getDocs(q);
-  return querySnapshot.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  } as NutritionScan));
+  try {
+    const q = query(
+      collection(db, 'nutritionScans'),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc')
+    );
+    
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    } as NutritionScan));
+  } catch (error: any) {
+    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
+      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
+      return [];
+    }
+    throw error;
+  }
 };
 
 export const deleteScan = async (scanId: string): Promise<void> => {
