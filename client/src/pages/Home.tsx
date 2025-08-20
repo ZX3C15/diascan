@@ -142,7 +142,7 @@ const Home: React.FC = () => {
               <Scan className="w-6 h-6" />
               Launch Analysis Engine
             </Link>
-            <Link href="/history" className="btn-secondary text-lg px-8 py-4">
+            <Link href="/dashboard" className="btn-secondary text-lg px-8 py-4">
               <History className="w-6 h-6" />
               Analytics Dashboard  
             </Link>
@@ -183,7 +183,7 @@ const Home: React.FC = () => {
               <h3 className="text-headline mb-2">Recent Analytics</h3>
               <p className="text-caption">Latest nutrition assessments and health insights</p>
             </div>
-            <Link href="/history" className="btn-ghost">
+            <Link href="/dashboard" className="btn-ghost">
               <History className="w-5 h-5" />
               Full Dashboard
             </Link>

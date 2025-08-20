@@ -11,6 +11,9 @@ import Home from "@/pages/Home";
 import Scan from "@/pages/Scan";
 import Results from "@/pages/Results";
 import History from "@/pages/History";
+import Dashboard from "@/pages/Dashboard";
+import Progress from "@/pages/Progress";
+import Profile from "@/pages/Profile";
 
 // Protected route wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -93,6 +96,24 @@ function Router() {
       <Route path="/history">
         <ProtectedRoute>
           <History />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/dashboard">
+        <ProtectedRoute>
+          <Dashboard />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/progress">
+        <ProtectedRoute>
+          <Progress />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/profile">
+        <ProtectedRoute>
+          <Profile />
         </ProtectedRoute>
       </Route>
 
