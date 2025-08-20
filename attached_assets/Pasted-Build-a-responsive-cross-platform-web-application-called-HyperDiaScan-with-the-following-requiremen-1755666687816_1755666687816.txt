@@ -1,0 +1,87 @@
+Build a responsive, cross-platform web application called HyperDiaScan with the following requirements:
+
+Tech Stack
+
+Frontend: React + TailwindCSS (responsive, mobile-first, works on all screen sizes).
+
+Backend: Firebase (Authentication, Firestore for storing scans, and Firebase Functions for AI calls if needed).
+
+OCR: Tesseract.js (for extracting text from nutritional labels).
+
+AI Analysis:
+
+Rule-based system for hypertension & diabetes thresholds (sodium, sugar, carbs, fats).
+
+Optionally call an AI model (e.g., OpenAI API) to generate informative, natural-language explanations of results.
+
+Pages & Features
+
+Login & Register Page
+
+Firebase Authentication (Email + Password).
+
+Mobile-friendly login & signup UI.
+
+Home / Dashboard Page
+
+Welcome message: “Welcome! User”.
+
+Large scanner icon in the center.
+
+Display scan history (from Firestore) with date/time.
+
+Delete option for history items.
+
+Scan Page
+
+Upload nutritional label image.
+
+Extract text with Tesseract.js.
+
+Store structured nutrition data in Firestore.
+
+Results Page
+
+Process nutrition data with rule-based AI:
+
+Flag sodium (hypertension).
+
+Flag sugar & carbs (diabetes).
+
+AI generates informative summary (e.g., “This food has 1200mg sodium, which is above the recommended limit for hypertension”).
+
+Show results with traffic-light indicators:
+
+✅ Green = Recommended
+
+⚠️ Orange = Caution
+
+❌ Red = Not Recommended
+
+History Page
+
+List of all previous scans with summary icons (✔️, ⚠️, ❌).
+
+Click to re-view full analysis.
+
+UI / Design
+
+Responsive and cross-platform (mobile-first but scales for desktop/tablet).
+
+Green/white theme (like provided mockup).
+
+Rounded cards, soft shadows, smooth animations.
+
+Bottom navigation bar with 3 icons: Home, Scan, Results.
+
+Use Tailwind responsive utilities (e.g., sm:, md:, lg:) for layout adjustments.
+
+⚡ This ensures your app will:
+
+Work on phones, tablets, and desktops.
+
+Be mobile-first, so scanning feels natural.
+
+Use Firebase for login + storing scans.
+
+Use OCR + AI to give recommendations & explanations.
