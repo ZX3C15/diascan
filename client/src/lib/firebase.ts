@@ -5,13 +5,15 @@ import { getStorage } from "firebase/storage";
 import type { NutritionScan, InsertNutritionScan } from "@shared/schema";
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "demo-key",
-  authDomain: `${import.meta.env.VITE_FIREBASE_PROJECT_ID || "hyperdiascan"}.firebaseapp.com`,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "hyperdiascan",
-  storageBucket: `${import.meta.env.VITE_FIREBASE_PROJECT_ID || "hyperdiascan"}.firebasestorage.app`,
-  messagingSenderId: "123456789",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:123456789:web:abcdef"
+  apiKey: "AIzaSyDroqLkHnIl2sCRZ2FAaDkD7jEvGse6bmI",
+  authDomain: "hyperwebapp.firebaseapp.com",
+  projectId: "hyperwebapp",
+  storageBucket: "hyperwebapp.firebasestorage.app",
+  messagingSenderId: "231328778492",
+  appId: "1:231328778492:web:df25224222c4091e57af79",
+  measurementId: "G-L6LTE3B7MG"
 };
+
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
