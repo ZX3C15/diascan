@@ -44,19 +44,36 @@ export const logoutUser = async (): Promise<void> => {
 
 // Firestore functions for nutrition scans
 export const saveNutritionScan = async (scanData: Omit<InsertNutritionScan, 'userId'> & { userId: string }): Promise<string> => {
+  const scanWithId = {
+    ...scanData,
+    id: 'scan-' + Date.now(),
+    createdAt: new Date()
+  };
+  
+  // Always save to localStorage first for immediate access
+  const existingScans = localStorage.getItem('nutritionHistory');
+  let scans: NutritionScan[] = [];
+  if (existingScans) {
+    try {
+      scans = JSON.parse(existingScans) || [];
+    } catch (e) {
+      scans = [];
+    }
+  }
+  scans.unshift(scanWithId as NutritionScan);
+  localStorage.setItem('nutritionHistory', JSON.stringify(scans));
+  
+  // Try to save to Firebase as backup
   try {
-    const docRef = await addDoc(collection(db, 'nutritionScans'), {
-      ...scanData,
-      createdAt: new Date()
-    });
+    const docRef = await addDoc(collection(db, 'nutritionScans'), scanWithId);
     return docRef.id;
   } catch (error: any) {
     if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Scan saved locally for demo.');
-      // For demo purposes, return a mock ID
-      return 'demo-scan-' + Date.now();
+      console.log('Firestore not properly configured. Scan saved locally.');
+      return scanWithId.id;
     }
-    throw error;
+    console.error('Firebase save error:', error);
+    return scanWithId.id;
   }
 };
 
