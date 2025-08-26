@@ -5,6 +5,9 @@ import BottomNavigation from '@/components/BottomNavigation';
 import { Button } from '@/components/ui/button';
 import type { NutritionScan } from '@shared/schema';
 import { format, subDays, isAfter } from 'date-fns';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface DashboardStats {
   totalScans: number;
@@ -23,6 +26,7 @@ interface DashboardStats {
 
 const Dashboard: React.FC = () => {
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
   const [scans, setScans] = useState<NutritionScan[]>([]);
   const [stats, setStats] = useState<DashboardStats>({
     totalScans: 0,
@@ -37,36 +41,55 @@ const Dashboard: React.FC = () => {
   const [selectedPeriod, setSelectedPeriod] = useState<'week' | 'month' | 'year'>('week');
 
   useEffect(() => {
-    loadDashboardData();
-  }, [selectedPeriod]);
-
-  const loadDashboardData = () => {
-    // Load from localStorage
-    const savedScans = localStorage.getItem('nutritionHistory');
-    if (savedScans) {
-      const parsedScans: NutritionScan[] = JSON.parse(savedScans);
-      setScans(parsedScans);
-      calculateStats(parsedScans);
+    if (user) {
+      loadDashboardData();
+    } else {
+      setScans([]);
+      setStats({
+        totalScans: 0,
+        weeklyScans: 0,
+        averageSodium: 0,
+        averageSugar: 0,
+        healthyChoices: 0,
+        improvementAreas: [],
+        streak: 0,
+        weeklyTrend: { sodium: 0, sugar: 0, carbs: 0 }
+      });
     }
+    // eslint-disable-next-line
+  }, [selectedPeriod, user]);
+
+  const loadDashboardData = async () => {
+    if (!user) return;
+    // Only fetch from Firebase Firestore
+    const scansRef = collection(db, "nutritionScans");
+    const q = query(scansRef, where("userId", "==", user.uid));
+    const querySnapshot = await getDocs(q);
+    const fetchedScans: NutritionScan[] = [];
+    querySnapshot.forEach((doc) => {
+      fetchedScans.push({ ...doc.data(), id: doc.id } as NutritionScan);
+    });
+    setScans(fetchedScans);
+    calculateStats(fetchedScans);
   };
 
   const calculateStats = (allScans: NutritionScan[]) => {
     const now = new Date();
     const weekAgo = subDays(now, 7);
     const monthAgo = subDays(now, 30);
-    
+
     let periodScans = allScans;
     if (selectedPeriod === 'week') {
-      periodScans = allScans.filter(scan => 
+      periodScans = allScans.filter(scan =>
         scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
       );
     } else if (selectedPeriod === 'month') {
-      periodScans = allScans.filter(scan => 
+      periodScans = allScans.filter(scan =>
         scan.createdAt && isAfter(new Date(scan.createdAt), monthAgo)
       );
     }
 
-    const weeklyScans = allScans.filter(scan => 
+    const weeklyScans = allScans.filter(scan =>
       scan.createdAt && isAfter(new Date(scan.createdAt), weekAgo)
     );
 
@@ -74,7 +97,7 @@ const Dashboard: React.FC = () => {
     const totalSodium = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0);
     const totalSugar = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0);
     const totalCarbs = periodScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0);
-    
+
     const avgSodium = periodScans.length > 0 ? Math.round(totalSodium / periodScans.length) : 0;
     const avgSugar = periodScans.length > 0 ? Math.round(totalSugar / periodScans.length) : 0;
     const avgCarbs = periodScans.length > 0 ? Math.round(totalCarbs / periodScans.length) : 0;
@@ -87,7 +110,7 @@ const Dashboard: React.FC = () => {
     if (avgSodium > 600) improvementAreas.push('High sodium intake');
     if (avgSugar > 15) improvementAreas.push('High sugar consumption');
     if (avgCarbs > 60) improvementAreas.push('High carbohydrate intake');
-    if (healthyChoices / periodScans.length < 0.3) improvementAreas.push('More healthy choices needed');
+    if (healthyChoices / (periodScans.length || 1) < 0.3) improvementAreas.push('More healthy choices needed');
 
     // Calculate streak (consecutive days with at least one scan)
     let streak = 0;
@@ -98,7 +121,7 @@ const Dashboard: React.FC = () => {
         const scanDate = new Date(scan.createdAt);
         return scanDate.toDateString() === checkDate.toDateString();
       });
-      
+
       if (dayScans.length > 0) {
         streak++;
         checkDate = subDays(checkDate, 1);
@@ -109,30 +132,30 @@ const Dashboard: React.FC = () => {
 
     // Calculate weekly trends (compare with previous period)
     const previousWeekStart = subDays(weekAgo, 7);
-    const previousWeekScans = allScans.filter(scan => 
-      scan.createdAt && 
-      isAfter(new Date(scan.createdAt), previousWeekStart) && 
+    const previousWeekScans = allScans.filter(scan =>
+      scan.createdAt &&
+      isAfter(new Date(scan.createdAt), previousWeekStart) &&
       !isAfter(new Date(scan.createdAt), weekAgo)
     );
 
-    const prevAvgSodium = previousWeekScans.length > 0 
-      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / previousWeekScans.length 
+    const prevAvgSodium = previousWeekScans.length > 0
+      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / previousWeekScans.length
       : 0;
-    const prevAvgSugar = previousWeekScans.length > 0 
-      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0) / previousWeekScans.length 
+    const prevAvgSugar = previousWeekScans.length > 0
+      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0) / previousWeekScans.length
       : 0;
-    const prevAvgCarbs = previousWeekScans.length > 0 
-      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / previousWeekScans.length 
+    const prevAvgCarbs = previousWeekScans.length > 0
+      ? previousWeekScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / previousWeekScans.length
       : 0;
 
-    const currentWeekAvgSodium = weeklyScans.length > 0 
-      ? weeklyScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / weeklyScans.length 
+    const currentWeekAvgSodium = weeklyScans.length > 0
+      ? weeklyScans.reduce((sum, scan) => sum + (scan.nutritionData?.sodium || 0), 0) / weeklyScans.length
       : 0;
-    const currentWeekAvgSugar = weeklyScans.length > 0 
-      ? weeklyScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0) / weeklyScans.length 
+    const currentWeekAvgSugar = weeklyScans.length > 0
+      ? weeklyScans.reduce((sum, scan) => sum + (scan.nutritionData?.sugar || 0), 0) / weeklyScans.length
       : 0;
-    const currentWeekAvgCarbs = weeklyScans.length > 0 
-      ? weeklyScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / weeklyScans.length 
+    const currentWeekAvgCarbs = weeklyScans.length > 0
+      ? weeklyScans.reduce((sum, scan) => sum + (scan.nutritionData?.carbohydrates || 0), 0) / weeklyScans.length
       : 0;
 
     setStats({

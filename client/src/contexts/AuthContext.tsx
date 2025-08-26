@@ -27,7 +27,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+      // Only set user if email is verified
+      if (user && !user.emailVerified) {
+        setUser(null);
+      } else {
+        setUser(user);
+      }
       setLoading(false);
     });
 

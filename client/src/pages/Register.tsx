@@ -26,6 +26,7 @@ const Register: React.FC = () => {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
 
   const form = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -41,11 +42,11 @@ const Register: React.FC = () => {
     setIsLoading(true);
     try {
       await registerUser(data.email, data.password, data.fullName);
+      setVerificationSent(true);
       toast({
-        title: "Account created!",
-        description: "Welcome to HyperDiaScan. Your account has been successfully created.",
+        title: "Verify your email",
+        description: "A verification email has been sent. Please verify your email before logging in.",
       });
-      setLocation('/home');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -74,92 +75,102 @@ const Register: React.FC = () => {
       <div className="flex-1 p-6">
         <div className="max-w-md mx-auto">
           <div className="bg-white rounded-xl shadow-lg p-6 mb-6 fade-in">
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="fullName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Full Name</FormLabel>
-                      <FormControl>
-                        <Input 
-                          {...field}
-                          placeholder="Enter your full name" 
-                          className="px-4 py-3"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input 
-                          {...field}
-                          type="email" 
-                          placeholder="Enter your email" 
-                          className="px-4 py-3"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl>
-                        <Input 
-                          {...field}
-                          type="password" 
-                          placeholder="Create a password" 
-                          className="px-4 py-3"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            {!verificationSent ? (
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="fullName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Full Name</FormLabel>
+                        <FormControl>
+                          <Input 
+                            {...field}
+                            placeholder="Enter your full name" 
+                            className="px-4 py-3"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input 
+                            {...field}
+                            type="email" 
+                            placeholder="Enter your email" 
+                            className="px-4 py-3"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <Input 
+                            {...field}
+                            type="password" 
+                            placeholder="Create a password" 
+                            className="px-4 py-3"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="confirmPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Confirm Password</FormLabel>
-                      <FormControl>
-                        <Input 
-                          {...field}
-                          type="password" 
-                          placeholder="Confirm your password" 
-                          className="px-4 py-3"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <Button 
-                  type="submit" 
-                  className="w-full py-3 px-4 font-semibold" 
-                  disabled={isLoading}
-                >
-                  {isLoading ? 'Creating Account...' : 'Create Account'}
-                </Button>
-              </form>
-            </Form>
+                  <FormField
+                    control={form.control}
+                    name="confirmPassword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Confirm Password</FormLabel>
+                        <FormControl>
+                          <Input 
+                            {...field}
+                            type="password" 
+                            placeholder="Confirm your password" 
+                            className="px-4 py-3"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <Button 
+                    type="submit" 
+                    className="w-full py-3 px-4 font-semibold" 
+                    disabled={isLoading}
+                  >
+                    {isLoading ? 'Creating Account...' : 'Create Account'}
+                  </Button>
+                </form>
+              </Form>
+            ) : (
+              <div className="text-center py-8">
+                <h2 className="text-xl font-semibold mb-2">Check your email</h2>
+                <p className="mb-4">A verification email has been sent to your address. Please verify your email before logging in.</p>
+                <Link href="/login" className="text-primary font-semibold hover:text-green-600 transition-colors duration-200">
+                  Go to Login
+                </Link>
+              </div>
+            )}
           </div>
 
           <div className="text-center">

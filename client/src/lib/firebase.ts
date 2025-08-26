@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from "firebase/auth";
-import { getFirestore, collection, addDoc, query, where, orderBy, getDocs, deleteDoc, doc } from "firebase/firestore";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User, sendEmailVerification, updateProfile } from "firebase/auth";
+import { getFirestore, collection, addDoc, query, where, orderBy, getDocs, deleteDoc, doc, setDoc, getDoc } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import type { NutritionScan, InsertNutritionScan } from "@shared/schema";
 
@@ -22,22 +22,20 @@ export const storage = getStorage(app);
 
 // Auth functions
 export const loginUser = async (email: string, password: string): Promise<User> => {
-  const result = await signInWithEmailAndPassword(auth, email, password);
-  return result.user;
+  const userCredential = await signInWithEmailAndPassword(auth, email, password);
+  if (!userCredential.user.emailVerified) {
+    throw new Error("Please verify your email before logging in.");
+  }
+  return userCredential.user;
 };
 
 export const registerUser = async (email: string, password: string, fullName: string): Promise<User> => {
-  const result = await createUserWithEmailAndPassword(auth, email, password);
-  
-  // Store additional user data in Firestore
-  await addDoc(collection(db, 'users'), {
-    uid: result.user.uid,
-    email,
-    fullName,
-    createdAt: new Date()
-  });
-  
-  return result.user;
+  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+  if (userCredential.user) {
+    await updateProfile(userCredential.user, { displayName: fullName });
+    await sendEmailVerification(userCredential.user);
+  }
+  return userCredential.user;
 };
 
 export const logoutUser = async (): Promise<void> => {
@@ -80,27 +78,34 @@ export const saveNutritionScan = async (scanData: Omit<InsertNutritionScan, 'use
 };
 
 export const getUserScans = async (userId: string): Promise<NutritionScan[]> => {
-  try {
-    const q = query(
-      collection(db, 'nutritionScans'),
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
-    );
-    
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    } as NutritionScan));
-  } catch (error: any) {
-    if (error.code === 'failed-precondition' || error.code === 'permission-denied') {
-      console.log('Firestore not properly configured. Please set up Firestore database and security rules.');
-      return [];
+  const q = query(collection(db, "nutritionScans"), where("userId", "==", userId));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => {
+    const data = doc.data();
+    // Convert Firestore Timestamp to JS Date if needed
+    let createdAt = data.createdAt;
+    if (createdAt && typeof createdAt.toDate === "function") {
+      createdAt = createdAt.toDate();
     }
-    throw error;
-  }
+    return {
+      ...data,
+      id: doc.id,
+      createdAt,
+    } as NutritionScan;
+  });
 };
 
 export const deleteScan = async (scanId: string): Promise<void> => {
   await deleteDoc(doc(db, 'nutritionScans', scanId));
 };
+
+// User Profile
+export async function getUserProfile(userId: string) {
+  const ref = doc(db, "profiles", userId);
+  const snap = await getDoc(ref);
+  return snap.exists() ? snap.data() : null;
+}
+
+export async function saveUserProfile(userId: string, profile: any) {
+  return await setDoc(doc(db, "profiles", userId), profile, { merge: true });
+}

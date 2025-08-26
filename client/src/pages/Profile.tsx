@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { getUserProfile, saveUserProfile } from "@/lib/firebase";
 import { useLocation } from 'wouter';
 import { ArrowLeft, User, Heart, Target, Settings, Save, Camera, Edit } from 'lucide-react';
 import BottomNavigation from '@/components/BottomNavigation';
 import { Button } from '@/components/ui/button';
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '@/components/ui/modal';
-import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 
 interface UserProfile {
@@ -27,7 +28,7 @@ const Profile: React.FC = () => {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [profile, setProfile] = useState<UserProfile>({
+  const defaultProfile: UserProfile = {
     name: user?.displayName || user?.email || 'User',
     age: 30,
     weight: 70,
@@ -41,30 +42,40 @@ const Profile: React.FC = () => {
     },
     activityLevel: 'moderate',
     dietaryRestrictions: []
-  });
+  };
+
+  const [profile, setProfile] = useState<UserProfile>(defaultProfile);
   const [isEditing, setIsEditing] = useState(false);
   const [showGoalsModal, setShowGoalsModal] = useState(false);
   const [showConditionsModal, setShowConditionsModal] = useState(false);
 
   useEffect(() => {
-    // Load profile from localStorage
-    const savedProfile = localStorage.getItem('userProfile');
-    if (savedProfile) {
-      setProfile({ ...profile, ...JSON.parse(savedProfile) });
+    if (user) {
+      getUserProfile(user.uid).then(data => {
+        if (data) {
+          setProfile(data as UserProfile);
+        } else {
+          setProfile(defaultProfile);
+        }
+      });
     }
-  }, []);
+  }, [user]);
 
-  const saveProfile = () => {
-    localStorage.setItem('userProfile', JSON.stringify(profile));
-    toast({
-      title: "Profile saved",
-      description: "Your health profile has been updated successfully.",
-    });
-    setIsEditing(false);
+  const saveProfile = async () => {
+    if (user) {
+      await saveUserProfile(user.uid, profile);
+      toast({
+        title: "Profile saved",
+        description: "Your health profile has been updated successfully.",
+      });
+      setIsEditing(false);
+    }
   };
 
   const calculateBMI = () => {
+    if (!profile || !profile.height || !profile.weight) return "N/A";
     const heightInM = profile.height / 100;
+    if (heightInM === 0) return "N/A";
     return (profile.weight / (heightInM * heightInM)).toFixed(1);
   };
 
