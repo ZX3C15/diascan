@@ -4,7 +4,7 @@
 @tailwind utilities;
 
 :root {
-  /* Professional Dark-First Color System */
+  /* Professional Green & White Theme - Dark Mode */
   --background: hsl(240 10% 3.9%);
   --foreground: hsl(0 0% 98%);
   --card: hsl(240 10% 3.9%);
@@ -12,17 +12,18 @@
   --popover: hsl(240 5% 6%);
   --popover-foreground: hsl(0 0% 98%);
   --primary: hsl(158 77% 52%);
-  --primary-foreground: hsl(240 10% 3.9%);
-  --secondary: hsl(240 3.7% 15.9%);
-  --secondary-foreground: hsl(0 0% 98%);
+  --primary-foreground: hsl(0 0% 98%);
+  --secondary-hsl: 158 20% 20%;
+  --secondary: hsl(var(--secondary-hsl));
+  --secondary-foreground: hsl(158 77% 52%);
   --muted: hsl(240 3.7% 15.9%);
   --muted-foreground: hsl(240 5% 64.9%);
-  --accent: hsl(240 3.7% 15.9%);
-  --accent-foreground: hsl(0 0% 98%);
+  --accent: hsl(158 30% 15%);
+  --accent-foreground: hsl(158 77% 52%);
   --destructive: hsl(0 62% 51%);
   --destructive-foreground: hsl(0 0% 98%);
-  --border: hsl(240 3.7% 15.9%);
-  --input: hsl(240 3.7% 15.9%);
+  --border: hsl(158 20% 20%);
+  --input: hsl(158 15% 15%);
   --ring: hsl(158 77% 52%);
   --radius: 12px;
 
@@ -49,28 +50,30 @@
 }
 
 .light {
+  /* Professional Green & White Theme - Light Mode */
   --background: hsl(0 0% 100%);
-  --foreground: hsl(240 10% 3.9%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(240 10% 3.9%);
+  --foreground: hsl(158 25% 15%);
+  --card: hsl(158 30% 98%);
+  --card-foreground: hsl(158 25% 15%);
   --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(240 10% 3.9%);
-  --primary: hsl(158 77% 52%);
+  --popover-foreground: hsl(158 25% 15%);
+  --primary: hsl(158 77% 45%);
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(240 4.8% 95.9%);
-  --secondary-foreground: hsl(240 5.9% 10%);
-  --muted: hsl(240 4.8% 95.9%);
-  --muted-foreground: hsl(240 3.8% 46.1%);
-  --accent: hsl(240 4.8% 95.9%);
-  --accent-foreground: hsl(240 5.9% 10%);
+  --secondary-hsl: 158 30% 95%;
+  --secondary: hsl(var(--secondary-hsl));
+  --secondary-foreground: hsl(158 60% 20%);
+  --muted: hsl(158 20% 96%);
+  --muted-foreground: hsl(158 15% 45%);
+  --accent: hsl(158 25% 92%);
+  --accent-foreground: hsl(158 60% 25%);
   --destructive: hsl(0 84.2% 60.2%);
   --destructive-foreground: hsl(0 0% 98%);
-  --border: hsl(240 5.9% 90%);
-  --input: hsl(240 5.9% 90%);
-  --ring: hsl(158 77% 52%);
+  --border: hsl(158 25% 85%);
+  --input: hsl(158 25% 90%);
+  --ring: hsl(158 77% 45%);
 
-  --glass-bg: rgba(255, 255, 255, 0.8);
-  --glass-border: rgba(255, 255, 255, 0.2);
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(34, 197, 94, 0.15);
 }
 
 @layer base {
@@ -128,10 +131,16 @@
   }
   
   .card-pro-hover {
-    @apply card-pro transition-all duration-500 ease-out hover:shadow-2xl hover:scale-[1.02];
+    @apply card-pro transition-all duration-300 ease-out hover:shadow-2xl hover:scale-[1.02] hover:-translate-y-1;
+    transition-property: transform, box-shadow, border-color, background-color;
   }
   .card-pro-hover:hover {
-    border-color: hsl(158 77% 52% / 0.3);
+    border-color: hsl(158 77% 52% / 0.4);
+    background: linear-gradient(135deg, var(--glass-bg) 0%, hsl(158 77% 52% / 0.05) 100%);
+    box-shadow: 
+      0 20px 25px -5px hsl(158 77% 52% / 0.15), 
+      0 10px 10px -5px hsl(158 77% 52% / 0.1),
+      0 0 0 1px hsl(158 77% 52% / 0.1);
   }
   
   .card-interactive {
@@ -140,18 +149,46 @@
   
   /* Advanced Button System */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg ring-offset-background transition-all duration-200 hover:bg-primary hover:opacity-90 hover:shadow-xl hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg ring-offset-background transition-all duration-200 hover:shadow-xl hover:scale-[1.05] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    background: linear-gradient(135deg, hsl(158 77% 52%) 0%, hsl(142 76% 36%) 100%);
+    transition-property: transform, box-shadow, background, filter;
   }
   .btn-primary:hover {
-    box-shadow: 0 20px 25px -5px hsl(158 77% 52% / 0.25), 0 8px 10px -6px hsl(158 77% 52% / 0.25);
+    background: linear-gradient(135deg, hsl(158 77% 58%) 0%, hsl(142 76% 42%) 100%);
+    box-shadow: 
+      0 20px 25px -5px hsl(158 77% 52% / 0.4), 
+      0 10px 10px -6px hsl(158 77% 52% / 0.3),
+      0 0 0 1px hsl(158 77% 52% / 0.2);
+    filter: brightness(1.1);
+  }
+  .btn-primary:active {
+    transform: scale(0.98) translateY(1px);
   }
   
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-6 py-3 text-sm font-semibold text-secondary-foreground shadow-md transition-all duration-200 hover:bg-secondary hover:opacity-80 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-6 py-3 text-sm font-semibold text-secondary-foreground shadow-md transition-all duration-200 hover:shadow-lg hover:scale-[1.02] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    transition-property: transform, box-shadow, background-color, border-color;
+  }
+  .btn-secondary:hover {
+    background-color: hsl(var(--secondary-hsl) / 0.8);
+    box-shadow: 
+      0 10px 15px -3px hsl(158 77% 52% / 0.15),
+      0 4px 6px -2px hsl(158 77% 52% / 0.1);
+    border: 1px solid hsl(158 77% 52% / 0.3);
+  }
+  .btn-secondary:active {
+    transform: scale(0.98) translateY(1px);
   }
   
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 hover:bg-accent hover:text-accent-foreground hover:scale-[1.02] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    transition-property: transform, background-color, color, box-shadow;
+  }
+  .btn-ghost:hover {
+    box-shadow: 0 4px 6px -1px hsl(158 77% 52% / 0.1);
+  }
+  .btn-ghost:active {
+    transform: scale(0.98) translateY(1px);
   }
   
   /* Professional Health Status System */
@@ -205,7 +242,7 @@
   }
   
   .gradient-accent {
-    background: linear-gradient(135deg, hsl(217 91% 60%) 0%, hsl(212 100% 47%) 100%);
+    background: linear-gradient(135deg, hsl(158 60% 45%) 0%, hsl(142 76% 36%) 100%);
   }
   
   .gradient-surface {
