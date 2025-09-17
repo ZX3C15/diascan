@@ -55,7 +55,7 @@ app.use((req, res, next) => {
 
   // Use PORT if provided, otherwise fallback to 5000
   const port = parseInt(process.env.PORT || "5000", 10);
-  const host = "127.0.0.1"; // safer on Windows than 0.0.0.0
+  const host = "0.0.0.0"; // Required for Replit environment
 
   server.listen(port, host, () => {
     log(`Serving on http://${host}:${port}`);
