@@ -317,9 +317,9 @@ const Home: React.FC = () => {
         ) : (
           <>
             {/* Key Metrics Dashboard */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 animate-stagger">
               {/* Total Scans */}
-              <div className="card-pro p-6 bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border-blue-500/20">
+              <div className="card-pro-glass card-pro-hover bg-gradient-to-r from-blue-500/5 to-cyan-500/5 border-blue-500/20 animate-fade-up">
                 <div className="flex items-center justify-between mb-4">
                   <div className="p-3 rounded-xl bg-blue-500/10">
                     <BarChart3 className="w-6 h-6 text-blue-600" />
@@ -335,7 +335,7 @@ const Home: React.FC = () => {
               </div>
 
               {/* Health Score */}
-              <div className="card-pro p-6 bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/20">
+              <div className="card-pro-glass card-pro-hover bg-gradient-to-r from-green-500/5 to-emerald-500/5 border-green-500/20 animate-fade-up">
                 <div className="flex items-center justify-between mb-4">
                   <div className="p-3 rounded-xl bg-green-500/10">
                     <Award className="w-6 h-6 text-green-600" />
@@ -351,13 +351,13 @@ const Home: React.FC = () => {
               </div>
 
               {/* Current Streak */}
-              <div className="card-pro p-6 bg-gradient-to-r from-purple-500/10 to-violet-500/10 border-purple-500/20">
+              <div className="card-pro-glass card-pro-hover bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20 animate-fade-up">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-3 rounded-xl bg-purple-500/10">
-                    <Target className="w-6 h-6 text-purple-600" />
+                  <div className="p-3 rounded-xl bg-primary/10">
+                    <Target className="w-6 h-6 text-primary" />
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-bold text-purple-600">{stats.streak}</p>
+                    <p className="text-2xl font-bold text-primary">{stats.streak}</p>
                     <p className="text-sm text-muted-foreground">Day Streak</p>
                   </div>
                 </div>
@@ -367,7 +367,7 @@ const Home: React.FC = () => {
               </div>
 
               {/* Average Sodium */}
-              <div className="card-pro p-6 bg-gradient-to-r from-orange-500/10 to-amber-500/10 border-orange-500/20">
+              <div className="card-pro-glass card-pro-hover bg-gradient-to-r from-orange-500/5 to-amber-500/5 border-orange-500/20 animate-fade-up">
                 <div className="flex items-center justify-between mb-4">
                   <div className="p-3 rounded-xl bg-orange-500/10">
                     <AlertCircle className="w-6 h-6 text-orange-600" />
@@ -389,15 +389,15 @@ const Home: React.FC = () => {
             {/* Health Trends Analysis */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
               {/* Weekly Trends */}
-              <div className="card-pro p-6">
+              <div className="card-pro-glass card-pro-hover animate-fade-up">
                 <h3 className="text-headline mb-6 flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5" />
+                  <TrendingUp className="w-5 h-5 text-primary" />
                   Weekly Health Trends
                 </h3>
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-red-50 to-orange-50 border border-red-100">
+                <div className="space-pro">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-red-500/10 to-orange-500/10 border border-red-500/20 hover:border-red-500/30 transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-red-100">
+                      <div className="p-2 rounded-lg bg-red-500/20">
                         <span className="text-red-600 font-medium">Na</span>
                       </div>
                       <div>
@@ -413,9 +413,9 @@ const Home: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-100">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-amber-500/10 to-yellow-500/10 border border-amber-500/20 hover:border-amber-500/30 transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-amber-100">
+                      <div className="p-2 rounded-lg bg-amber-500/20">
                         <span className="text-amber-600 font-medium">Su</span>
                       </div>
                       <div>
@@ -431,9 +431,9 @@ const Home: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-100">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20 hover:border-blue-500/30 transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-blue-100">
+                      <div className="p-2 rounded-lg bg-blue-500/20">
                         <span className="text-blue-600 font-medium">Ca</span>
                       </div>
                       <div>
@@ -452,15 +452,15 @@ const Home: React.FC = () => {
               </div>
 
               {/* Improvement Recommendations */}
-              <div className="card-pro p-6">
+              <div className="card-pro-glass card-pro-hover animate-fade-up">
                 <h3 className="text-headline mb-6 flex items-center gap-2">
-                  <Target className="w-5 h-5" />
+                  <Target className="w-5 h-5 text-primary" />
                   Health Recommendations
                 </h3>
                 {stats.improvementAreas.length > 0 ? (
-                  <div className="space-y-4">
+                  <div className="space-pro">
                     {stats.improvementAreas.map((area, index) => (
-                      <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-orange-50 border border-orange-100">
+                      <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-orange-500/10 border border-orange-500/20 hover:border-orange-500/30 transition-colors">
                         <AlertCircle className="w-5 h-5 text-orange-500 mt-0.5" />
                         <div>
                           <p className="font-medium text-orange-900">{area}</p>
@@ -473,11 +473,11 @@ const Home: React.FC = () => {
                   </div>
                 ) : (
                   <div className="text-center py-8">
-                    <div className="p-4 rounded-2xl bg-green-100 w-fit mx-auto mb-4">
-                      <Award className="w-8 h-8 text-green-600" />
+                    <div className="p-4 rounded-2xl gradient-primary w-fit mx-auto mb-4">
+                      <Award className="w-8 h-8 text-white" />
                     </div>
-                    <h4 className="font-medium text-green-900 mb-2">Excellent Health Management!</h4>
-                    <p className="text-sm text-green-700">
+                    <h4 className="font-medium text-primary mb-2">Excellent Health Management!</h4>
+                    <p className="text-sm text-muted-foreground">
                       Your nutrition choices are well-balanced. Keep up the great work!
                     </p>
                   </div>

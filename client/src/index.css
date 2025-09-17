@@ -130,9 +130,19 @@
     background-blend-mode: overlay;
   }
   
+  .card-pro-glass {
+    @apply card-pro p-6;
+    background: linear-gradient(135deg, var(--glass-bg) 0%, hsl(158 77% 52% / 0.02) 100%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  
   .card-pro-hover {
-    @apply card-pro transition-all duration-300 ease-out hover:shadow-2xl hover:scale-[1.02] hover:-translate-y-1;
+    @apply transition-all duration-300 ease-out hover:shadow-2xl hover:scale-[1.02] hover:-translate-y-1;
     transition-property: transform, box-shadow, border-color, background-color;
+  }
+  
+  .card-pro-glass.card-pro-hover {
+    /* Combined glass card with hover effects - optimized */
   }
   .card-pro-hover:hover {
     border-color: hsl(158 77% 52% / 0.4);
@@ -269,6 +279,20 @@
   .animate-bounce-in {
     animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   }
+  
+  /* Staggered animations for lists */
+  .animate-stagger > *:nth-child(1) { animation-delay: 0.1s; }
+  .animate-stagger > *:nth-child(2) { animation-delay: 0.2s; }
+  .animate-stagger > *:nth-child(3) { animation-delay: 0.3s; }
+  .animate-stagger > *:nth-child(4) { animation-delay: 0.4s; }
+  .animate-stagger > *:nth-child(5) { animation-delay: 0.5s; }
+  .animate-stagger > *:nth-child(6) { animation-delay: 0.6s; }
+  
+  /* Consistent spacing utilities */
+  .space-pro-sm { @apply space-y-2; }
+  .space-pro { @apply space-y-4; }
+  .space-pro-lg { @apply space-y-6; }
+  .space-pro-xl { @apply space-y-8; }
   
   @keyframes fadeUp {
     from {
